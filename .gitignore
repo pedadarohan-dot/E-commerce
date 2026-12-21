@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.env*
+!.env.example
+*.log
+*.zip
+*.pem
+*.key
+data/
+twiggy_genie_v1/
+graphify-out/
+*.tsbuildinfo
+*.dump
+*.sql.gz
+*.local
+.DS_Store
