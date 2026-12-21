@@ -3,19 +3,7 @@ on: [push, pull_request]
 jobs:
   verify:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: twiggy_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres -d twiggy_test"
-          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/twiggy_test
       NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
@@ -26,9 +14,34 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - name: Start isolated PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          url="postgresql://postgres:$POSTGRES_PASSWORD@127.0.0.1:5432/twiggy_test"
+          echo "::add-mask::$url"
+          export POSTGRES_PASSWORD
+          docker run --detach --name twiggy-ci-db \
+            --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_PASSWORD --env POSTGRES_DB=twiggy_test \
+            postgres:16-alpine
+          for attempt in {1..30}; do
+            if docker exec twiggy-ci-db pg_isready -h 127.0.0.1 -U postgres -d twiggy_test; then
+              echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "PostgreSQL readiness timed out" >&2
+          exit 1
       - run: npm run migrate
       - run: npm run migrate
       - run: npm run seed
       - run: npm run seed
       - run: npm test
       - run: npm run build
+      - name: Remove test database
+        if: always()
+        run: docker rm --force --volumes twiggy-ci-db
