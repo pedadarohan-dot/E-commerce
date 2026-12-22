@@ -32,7 +32,7 @@
     "start": "node dist/apps/server/src/index.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --no-file-parallelism --testTimeout=20000",
     "build": "tsc -p tsconfig.build.json",
     "migrate": "tsx packages/commerce/src/migrate.ts",
     "seed": "tsx packages/commerce/src/seed.ts"

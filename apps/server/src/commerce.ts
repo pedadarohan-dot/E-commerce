@@ -2,6 +2,7 @@ import { Router } from 'express'
 import type { Pool } from 'pg'
 import { ZodError } from 'zod'
 import { authenticate } from './identity.js'
+import { change, mutate, viewCart } from '../../../packages/commerce/src/cart.js'
 import { browse, filters, Rejection } from '../../../packages/commerce/src/catalog.js'
 
 export function commerce(pool:Pool) {
@@ -11,6 +12,12 @@ export function commerce(pool:Pool) {
     if (!user) throw new Rejection('AUTH','Sign in again.',401)
     res.locals.owner = user.id
     next()
+  })
+  api.get('/cart',async(_req,res)=>{
+    res.json(await viewCart(pool,res.locals.owner))
+  })
+  api.post('/cart',async(req,res)=>{
+    res.json(await mutate(pool,res.locals.owner,change.parse(req.body)))
   })
   api.get('/restaurants',async(req,res)=>{
     res.json(await browse(pool,res.locals.owner,filters.parse(req.query)))

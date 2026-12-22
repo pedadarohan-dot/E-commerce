@@ -54,3 +54,43 @@ it('uses saved coordinates and resets them after an address change',async()=>{
   await call(t,'/profile',{address:'Demo street'},200,'PATCH')
   expect((await menu()).estimated_from).toBe('city_center')
 })
+
+it('preserves stricter rules through edits and rolls back an unsafe swap',async()=>{
+  const t=await user({diet:'nonveg',allergens:[],budget:1000})
+  const first=await call(t,'/cart',{dish_id:'D0001',constraints:{diet:'veg',allergens:['peanuts'],max_total:600}})
+  expect(first.total).toBe(343)
+  for(const [dish_id,code] of [['D0002','DIET'],['D0010','ALLERGEN'],['D0001','BUDGET']]){
+    expect((await call(t,'/cart',{dish_id},409)).code).toBe(code)
+  }
+  await call(t,'/cart',{dish_id:'D0010',operation:'replace',target:'D0001'},409)
+  expect(await call(t,'/cart')).toEqual(first)
+  const second=await call(t,'/cart',{dish_id:'D0005',operation:'replace',target:'D0001'})
+  expect(second.total).toBe(286)
+  expect((await call(t,'/cart',{dish_id:'D0005',operation:'set',quantity:2})).total).toBe(572)
+  await call(t,'/cart',{dish_id:'D0005',expected_version:1},409)
+  expect((await call(t,'/cart',{operation:'remove',dish_id:'D0005'})).lines).toEqual([])
+})
+it('enforces owner boundaries, retry identity and explicit budget changes',async()=>{
+  const a=await user(), b=await user()
+  const edit={dish_id:'D0001',request_id:'first'}
+  const [one,two]=await Promise.all([call(a,'/cart',edit),call(a,'/cart',edit)])
+  expect(one).toEqual(two)
+  expect((await call(a,'/cart')).total).toBe(343)
+  await call(a,'/cart',{...edit,quantity:2},409)
+  expect((await call(b,'/cart')).lines).toEqual([])
+  await call(a,'/cart',{dish_id:'D0001',quantity:0},400)
+  await call(a,'/cart',{dish_id:'D0001',constraints:{max_total:800}},409)
+  await call(a,'/cart',{dish_id:'D0001',approved_revision:{max_total:800}},400)
+  expect((await call(a,'/cart',{dish_id:'D0001',expected_version:1,approved_revision:{max_total:800}})).total).toBe(686)
+  expect((await call(a,'/profile')).budget).toBe(500)
+})
+it('blocks closed, mixed, excluded and late dishes and respects strict ceilings',async()=>{
+  const a=await user({diet:'nonveg',budget:5000})
+  const closed=(await pool.query("SELECT d.id FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id WHERE NOT is_open AND city='Bengaluru' LIMIT 1")).rows[0]
+  expect((await call(a,'/cart',{dish_id:closed.id},409)).code).toBe('CLOSED')
+  for(const constraints of [{max_eta:1},{under:343},{diet:'jain'}])
+    await call(a,'/cart',{dish_id:'D0001',constraints},409)
+  await call(a,'/cart',{dish_id:'D0001',constraints:{max_total:343}})
+  await call(a,'/cart',{dish_id:'D1354'},409)
+  expect((await call(a,'/cart')).total).toBe(343)
+})
