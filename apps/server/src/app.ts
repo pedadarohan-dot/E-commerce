@@ -7,6 +7,7 @@ import { editProfile, evalProfile, login, signup } from '../../../packages/contr
 import { authenticate, cookieName, issue, register, sessionSeconds } from './identity.js'
 import { health } from './health.js'
 import { commerce } from './commerce.js'
+import { mcp } from './mcp.js'
 
 const projection = 'user_id AS id, city, address, latitude, longitude, diet, allergens, budget_paise::float8 / 100 AS budget, revision'
 const cookieOptions = {
@@ -17,6 +18,7 @@ export function createApp(pool: Pool) {
   const app = express()
   app.use(helmet())
   app.get('/health', health)
+  app.use('/mcp',mcp(pool))
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store')
     if (req.method !== 'GET' && req.headers.origin &&
