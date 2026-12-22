@@ -2,11 +2,11 @@
 
 [Approved plan](PLAN.md) · [First passing Linux CI run](https://github.com/pedadarohan-dot/Twiggy-genie/actions/runs/50793352742) · December 21, 2026
 
-The Day 2 API supports simulated ordering and tracking. Use synthetic data only. There is no real payment, fulfillment, browser UI or MCP transport yet.
+Day 3 exposes simulated ordering and tracking via REST and eight [Streamable HTTP MCP tools](docs/MCP.md). Use synthetic data only. No payment or fulfillment occurs. The browser agent and public hosting remain pending.
 
 ## Local setup
 
-Use Node 24, npm and Docker. From the repository root in PowerShell, create the disposable local database once. If already created, use `docker start twiggy-day1-db` instead.
+Use Node 24.22.1 for the pinned Inspector, npm and Docker. From the repository root in PowerShell, create the disposable local database once. If already created, use `docker start twiggy-day1-db` instead.
 
 ```powershell
 docker run -d --name twiggy-day1-db -p 127.0.0.1:55439:5432 -e POSTGRES_DB=twiggy_test -e POSTGRES_PASSWORD=local_test_only postgres:16-alpine
@@ -79,6 +79,12 @@ For the first example use a Bengaluru veg profile, peanut exclusion and ₹500 b
 
 All 17 tests passed locally against PostgreSQL 16. The compiled service returned five restaurants for the Bengaluru vegetarian request with peanut exclusion, max_price=300, max_eta=30 and min_spice=4. Live SSE delivered PLACED and ACCEPTED. Temporary tables isolated simulated price, availability and allergy changes from the seed. Integration tests cover the Day 1 suite, dish-level filters, ETA, cart rollback, retry deduplication, checkout races, approval expiry, ₹2,000 and ₹2,000.01, cross-user denial, lifecycle recovery and SSE replay. Run npm test against twiggy_test only. Tests run serially with a 20-second per-test timeout after the original concurrent signup test exceeded five seconds locally.
 
-Day 3 can wrap the shared commerce services with MCP. Keep the eight tool names in PLAN.md and preserve the distinction between human consent and server validation. Public hosting, MCP transport, Genie and model evaluation are still pending.
-
 AI usage log, Dec 22. Codex implemented and tested the commerce milestones and documented the integration boundary.
+
+## Day 3 MCP checkpoint · December 23, 2026
+
+With the server running, open another terminal in this checkout and run `npm run smoke:mcp`. This creates two fresh synthetic users and two simulated orders. It checks isolation and cancels the second order. The default target is `http://127.0.0.1:3100`. See the [operator guide and redacted evidence](docs/MCP.md) for Inspector setup, client responsibilities and deployment prerequisites.
+
+The local suite passed 24 tests across five files. The smoke runner tests protocol behavior only. Genie, actual model evaluation, incognito verification and public HTTPS Inspector after idle remain Dec 24 gates. Dec 25 is reserved for conditional bonuses, regression and handoff to Rohan.
+
+AI usage log, Dec 23. Codex integrated and verified the MCP server. Three gpt-6-luna workers contributed tool definitions and output schemas, integration tests and operator guidance. No public deployment was performed.

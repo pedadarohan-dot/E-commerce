@@ -1,6 +1,6 @@
 # Twiggy Genie | Build and submission plan
 
-December 21–27, 2026 · Planning baseline · No implementation or eval results yet
+December 21–27, 2026 · Core deadline December 24 · Submission handoff December 25
 
 ## Product test
 
@@ -14,11 +14,10 @@ Commit and push each tested change independently on its actual work date. Keep m
 |---|---|---|
 | Dec 21 | Commit plan. After review, scaffold TypeScript workspace, CI, environment example and deployment health check. Add migrations, seed command, signup/login, profile and eval token. | Fresh install seeds twice without duplicates. Two users have isolated profiles. Public staging health check succeeds. |
 | Dec 22 | Implement search and ETA, safety checks, cart mutations, transactional preview and placement, simulator and cancellation. | Integration suite covers invalid carts, closed stores, concurrent checkout and every lifecycle transition using a test clock. |
-| Dec 23 | Publish typed MCP tools, test remote transport and add the first end-to-end eval runner. | MCP Inspector lists exactly eight tools from the public HTTPS endpoint. Complete fresh eval token → search → menu → cart → preview → place → track. Use a separate fresh order to demonstrate early cancellation before the simulator advances. Verify a denied cross-user read and save a redacted transcript. |
-| Dec 24 | Connect Genie to remote MCP, add conversation state, confirmations, streaming, cart UI and tracking. Run all 40 for a baseline. | Browser demo handles ambiguity, quantity, swap, refusal, high spend and reconnect. Capture a real failure before fixing it. |
-| Dec 25 | Fix regressions, run independent adversarial cases and complete docs. Add Hinglish first if core passes, then order memory and voice as time permits. | Repeatable full evaluation, clean CI, public release candidate and rehearsed walkthrough. |
-| Dec 26 | Release buffer for defects, accessibility, deployed checks and submission evidence. | Fresh clone, incognito session and independent remote MCP smoke test pass. Record final commit SHA and live links. |
-| Dec 27 | Submit before the organizer cutoff. | Verify portal timezone, receipt and accessible links. |
+| Dec 23 | Implement eight typed tools, stateless MCP transport, client smoke runner and guardrail tests. Check authorized staging access. | Verify discovery, simulated order, separate early cancellation, cross-user refusal and unchanged cart. Record redacted evidence and any public HTTPS blocker. |
+| Dec 24 | Complete all mandatory core work including streaming Genie over MCP, live cart and trace, multi-turn edits, clarification, fresh consent, tracking, security regressions, README and ARCHITECTURE.md. | Evaluate at least 25 supplied intents, targeting all 40 with actual metrics. Verify authorized public HTTPS Inspector after idle and live incognito flow. Capture a real failure and fix. |
+| Dec 25 | Only after core passes, add Hinglish first and voice if available and affordable. Run final regression and rehearse the walkthrough. | Evening handoff to Rohan with final SHA, public links and evidence for him to submit personally. |
+| Dec 26–27 | Reserve for submission issues before the organizer cutoff. | Rohan verifies receipt and link access. |
 
 If time slips, cut group ordering, weather, voice and visual polish first. Protect all six mandatory areas. Treat streaming, readable tool calls and the live cart as release targets: the architecture description expects them even though parts of the rubric label them good-to-have. The score caps at 100 and the walkthrough carries half the final round.
 
