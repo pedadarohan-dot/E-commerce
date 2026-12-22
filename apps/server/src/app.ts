@@ -6,8 +6,9 @@ import type { Pool } from 'pg'
 import { editProfile, evalProfile, login, signup } from '../../../packages/contracts/src/index.js'
 import { authenticate, cookieName, issue, register, sessionSeconds } from './identity.js'
 import { health } from './health.js'
+import { commerce } from './commerce.js'
 
-const projection = 'user_id AS id, city, address, diet, allergens, budget_paise::float8 / 100 AS budget, revision'
+const projection = 'user_id AS id, city, address, latitude, longitude, diet, allergens, budget_paise::float8 / 100 AS budget, revision'
 const cookieOptions = {
   httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/'
 }
@@ -72,10 +73,13 @@ export function createApp(pool: Pool) {
     const p = parsed.data
     const {rows} = await pool.query(`UPDATE profiles SET city=coalesce($2,city),
       address=coalesce($3,address), diet=coalesce($4,diet), allergens=coalesce($5,allergens),
+      latitude=CASE WHEN $7 THEN $8 ELSE latitude END, longitude=CASE WHEN $7 THEN $9 ELSE longitude END,
       budget_paise=coalesce($6,budget_paise), revision=revision+1 WHERE user_id=$1 RETURNING `+projection,
-      [actor.id,p.city,p.address,p.diet,p.allergens,p.budget === undefined ? null : Math.round(p.budget*100)])
+      [actor.id,p.city,p.address,p.diet,p.allergens,p.budget === undefined ? null : Math.round(p.budget*100),
+        Boolean(p.city || p.address || p.coordinates),p.coordinates?.latitude,p.coordinates?.longitude])
     res.json(rows[0])
   })
+  app.use('/api',commerce(pool))
   const errors: express.ErrorRequestHandler = (error, _req, res, _next) => {
     res.sendStatus([400,413,415].includes(error.status) ? error.status : 500)
   }

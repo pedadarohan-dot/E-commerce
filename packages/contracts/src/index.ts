@@ -12,7 +12,9 @@ export const evalProfile = z.object({
 }).strict()
 
 export const profile = evalProfile.extend({ address: z.string().trim().min(1).max(300) })
-export const editProfile = profile.partial().refine(value => Object.keys(value).length > 0)
+export const editProfile = profile.partial().extend({
+  coordinates:z.strictObject({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180)}).optional()
+}).refine(value => Object.keys(value).length > 0)
 export const login = z.object({
   email: z.string().trim().max(254).email().toLowerCase(),
   password: z.string().min(12).max(128)
