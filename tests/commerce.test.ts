@@ -197,3 +197,28 @@ it('allows early cancellation, keeps it terminal and races safely with preparati
   expect(result.status).toBe('PREPARING')
   expect(result.events).toHaveLength(3)
 })
+
+it('rechecks normalized allergens, uncertain metadata, closing and price changes at placement',async()=>{
+  const {place}=await import('../packages/commerce/src/checkout.js')
+  const token=await user()
+  const id=(await call(token,'/profile')).id
+  await call(token,'/cart',{dish_id:'D0001'})
+  const {confirmation_id}=await call(token,'/orders/preview',{})
+  // Shadow the catalogue only on this connection. Never change the organizer seed.
+  const isolated=new Pool({connectionString:process.env.DATABASE_URL,max:1})
+  try {
+    await isolated.query("CREATE TEMP TABLE restaurants AS SELECT * FROM public.restaurants WHERE id='R001'")
+    await isolated.query("CREATE TEMP TABLE dishes AS SELECT * FROM public.dishes WHERE id='D0001'")
+    const attempt=()=>place(isolated,id,{confirmation_id})
+    await isolated.query("UPDATE pg_temp.dishes SET allergens=ARRAY['Peanuts']")
+    await expect(attempt()).rejects.toMatchObject({code:'ALLERGEN'})
+    await isolated.query('UPDATE pg_temp.dishes SET allergens=NULL')
+    await expect(attempt()).rejects.toMatchObject({code:'UNKNOWN_SAFETY'})
+    await isolated.query("UPDATE pg_temp.dishes SET allergens='{}',price_paise=price_paise+1")
+    await expect(attempt()).rejects.toMatchObject({code:'STALE_PREVIEW'})
+    await isolated.query('UPDATE pg_temp.restaurants SET is_open=false')
+    await expect(attempt()).rejects.toMatchObject({code:'CLOSED'})
+    expect((await call(token,'/cart')).total).toBe(343)
+    expect((await pool.query('SELECT id FROM orders WHERE user_id=$1',[id])).rowCount).toBe(0)
+  } finally {await isolated.end()}
+})

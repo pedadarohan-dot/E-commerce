@@ -50,7 +50,8 @@ export function eta(p:Customer,d:Dish) {
 export function blocked(p:Customer,d:Dish, rules:Limits) {
   if (d.city !== p.city) return 'CITY'
   if (!d.is_open) return 'CLOSED'
-  if (!['veg','egg','nonveg'].includes(d.veg_type) || !evalProfile.shape.allergens.safeParse(d.allergens).success ||
+  const tags = evalProfile.shape.allergens.safeParse(d.allergens)
+  if (!['veg','egg','nonveg'].includes(d.veg_type) || !tags.success ||
       typeof d.jain_friendly !== 'boolean') return 'UNKNOWN_SAFETY'
   for (const diet of [p.diet,rules.diet]) {
     if (diet === 'jain' && !d.jain_friendly) return 'DIET'
@@ -58,7 +59,7 @@ export function blocked(p:Customer,d:Dish, rules:Limits) {
     if (diet === 'eggetarian' && d.veg_type === 'nonveg') return 'DIET'
   }
   const avoid = new Set([...p.allergens,...rules.allergens ?? []])
-  if (d.allergens.some(x=>avoid.has(x)) || (avoid.has('egg') && d.veg_type === 'egg')) return 'ALLERGEN'
+  if (tags.data.some(x=>avoid.has(x)) || (avoid.has('egg') && d.veg_type === 'egg')) return 'ALLERGEN'
   if (rules.max_eta !== undefined && eta(p,d)>rules.max_eta) return 'ETA'
 }
 
