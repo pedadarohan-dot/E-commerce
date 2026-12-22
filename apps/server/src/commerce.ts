@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import type { Pool } from 'pg'
-import { ZodError } from 'zod'
+import { z, ZodError } from 'zod'
+import { track } from '../../../packages/commerce/src/lifecycle.js'
 import { authenticate } from './identity.js'
 import { place, placement, preview, previewInput } from '../../../packages/commerce/src/checkout.js'
 import { change, mutate, viewCart } from '../../../packages/commerce/src/cart.js'
@@ -13,6 +14,37 @@ export function commerce(pool:Pool) {
     if (!user) throw new Rejection('AUTH','Sign in again.',401)
     res.locals.owner = user.id
     next()
+  })
+  api.get('/orders/:id',async(req,res)=>{
+    res.json(await track(pool,res.locals.owner,z.uuid().parse(req.params.id)))
+  })
+  api.post('/orders/:id/cancel',async(req,res)=>{
+    z.strictObject({}).parse(req.body ?? {})
+    const result=await track(pool,res.locals.owner,z.uuid().parse(req.params.id),true)
+    if(result.status!=='CANCELLED') return res.status(409).json({code:'TOO_LATE',message:'Cancellation closes at preparation.',status:result.status})
+    res.json(result)
+  })
+  api.get('/orders/:id/events',async(req,res)=>{
+    const order=z.uuid().parse(req.params.id)
+    let cursor=BigInt(z.string().regex(/^\d{1,19}$/).parse(req.get('last-event-id') ?? req.query.after ?? '0'))
+    const owner=res.locals.owner
+    let result=await track(pool,owner,order)
+    res.set({'Content-Type':'text/event-stream','X-Accel-Buffering':'no'})
+    res.flushHeaders()
+    try {
+      while(!res.destroyed){
+        for(const event of result.events){
+          if(BigInt(event.sequence)<=cursor) continue
+          res.write('id: '+event.sequence+'\nevent: status\ndata: '+JSON.stringify(event)+'\n\n')
+          cursor=BigInt(event.sequence)
+        }
+        if(['DELIVERED','CANCELLED'].includes(result.status)) break
+        res.write(': keepalive\n\n')
+        await new Promise(resolve=>setTimeout(resolve,2000))
+        if(res.destroyed || (await authenticate(pool,req))?.id!==owner) break
+        result=await track(pool,owner,order)
+      }
+    } finally { res.end() }
   })
   api.post('/orders/preview',async(req,res)=>{
     res.json(await preview(pool,res.locals.owner,previewInput.parse(req.body ?? {})))

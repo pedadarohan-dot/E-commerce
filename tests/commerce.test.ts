@@ -150,3 +150,50 @@ it('uses the first paise above the threshold',async()=>{
   expect(needsChallenge(2000)).toBe(false)
   expect(needsChallenge(2000.01)).toBe(true)
 })
+
+async function purchase(){
+  const token=await user()
+  const id=(await call(token,'/profile')).id
+  await call(token,'/cart',{dish_id:'D0001'})
+  const {confirmation_id}=await call(token,'/orders/preview',{})
+  const receipt=await call(token,'/orders',{confirmation_id})
+  return {token,id,order:receipt.order_id,start:Date.parse(receipt.placed_at)}
+}
+it('catches up after downtime once per transition across overlapping workers',async()=>{
+  const {tick}=await import('../packages/commerce/src/lifecycle.js')
+  const {token,id,order,start}=await purchase()
+  const path='/orders/'+order
+  await call(await user(),path,undefined,404)
+  await call(await user(),path+'/cancel',{},404)
+  const future=new Date(start+300000)
+  const restarted=new Pool({connectionString:process.env.DATABASE_URL})
+  try { await Promise.all([tick(pool,future,id),tick(restarted,future,id)]) }
+  finally { await restarted.end() }
+  const tracked=await call(token,path)
+  expect(tracked.status).toBe('DELIVERED')
+  expect(tracked.events.map((e:{status:string})=>e.status)).toEqual(['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED'])
+  expect((await call(token,path+'/cancel',{},409)).code).toBe('TOO_LATE')
+  const response=await fetch(base+path+'/events',{headers:{authorization:'Bearer '+token,'last-event-id':tracked.events[3].sequence}})
+  const data=await response.text()
+  expect(data).toContain('DELIVERED')
+  expect(data).not.toContain('PLACED')
+  await call(await user(),path+'/events',undefined,404)
+})
+it('allows early cancellation, keeps it terminal and races safely with preparation',async()=>{
+  const {tick,track}=await import('../packages/commerce/src/lifecycle.js')
+  const a=await purchase()
+  const path='/orders/'+a.order+'/cancel'
+  expect((await call(a.token,path,{})).status).toBe('CANCELLED')
+  await tick(pool,new Date(a.start+300000),a.id)
+  expect((await call(a.token,path,{})).events).toHaveLength(2)
+  const b=await purchase()
+  const accepted=new Date(b.start+20000)
+  await tick(pool,accepted,b.id)
+  expect((await track(pool,b.id,b.order,true,accepted)).status).toBe('CANCELLED')
+  const c=await purchase()
+  const late=new Date(c.start+60000)
+  await Promise.all([track(pool,c.id,c.order,true,late),tick(pool,late,c.id)])
+  const result=await track(pool,c.id,c.order,false,late)
+  expect(result.status).toBe('PREPARING')
+  expect(result.events).toHaveLength(3)
+})
