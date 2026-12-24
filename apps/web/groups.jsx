@@ -1,6 +1,6 @@
 /* global fetch, sessionStorage, window, crypto, navigator */
 import {useEffect,useRef,useState} from 'react'
-import {GlassButton as Button} from '@/components/liquid-glass/glass-button'
+import {Button} from './ui'
 const money=v=>'INR '+Number(v??0).toLocaleString('en-IN')
 const diets={nonveg:'No dietary restriction',eggetarian:'Eggetarian',veg:'Vegetarian',jain:'Jain'}
 const allergens=['peanut','egg','tree_nut','dairy','gluten','shellfish','soy']
@@ -46,7 +46,7 @@ export function GroupHost({g}){
     catch{setNotice('Select and copy the invite link above.')}
   }
   return <section className="group-panel">
-    <button type="button" className="group-heading" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><span><strong>Order together</strong><small>One restaurant, one shared budget</small></span><span aria-hidden="true">{expanded?'−':'+'}</span></button>
+    <button type="button" className="group-heading" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><span><strong>Order together</strong></span><span aria-hidden="true">{expanded?'−':'+'}</span></button>
     {expanded&&<div className="group-content">
       {!group?<form onSubmit={e=>{e.preventDefault();void run(async()=>{
         const result=await request('',{restaurant_id:selected,budget:Number(budget)},true)
@@ -54,8 +54,8 @@ export function GroupHost({g}){
       })}}>
         <label>Restaurant<select value={selected} required onChange={e=>setSelected(e.target.value)}><option value="">Choose a restaurant</option>{restaurants.filter(r=>r.is_open).map(r=><option key={r.restaurant_id} value={r.restaurant_id}>{r.name}</option>)}</select></label>
         <label>Shared budget (INR)<input type="number" required min="1" step=".01" max={g.profile.budget} value={budget} onChange={e=>setBudget(e.target.value)}/></label>
-        <small>Every item respects the strictest group diet and combined exclusions. The host alone can import and confirm.</small>
-        <Button type="submit" disabled={disabled||!selected}>Create invite</Button>
+        <small>The host confirms the order. All items respect the group's combined dietary restrictions.</small>
+        <Button type="submit" variant="primary" disabled={disabled||!selected}>Create invite</Button>
       </form>:<>
         <label>Private invite link<input readOnly value={link} onFocus={e=>e.target.select()}/></label>
         <div className="group-row"><Button disabled={busy} onClick={copy}>Copy link</Button><Button disabled={busy} onClick={()=>void run(refresh)}>Refresh group</Button></div>
@@ -63,7 +63,7 @@ export function GroupHost({g}){
         {summary?.items?.length?<ul>{summary.items.map((l,index)=><li key={index}>{l.quantity} x {l.name} <span>{money(l.price*l.quantity)}</span></li>)}</ul>:<p>Waiting for friends to add dishes.</p>}
         <div className="row"><span>Total</span><strong>{money(summary?.total)} / {money(summary?.budget)}</strong></div>
         {g.cart.lines?.length>0&&<small>Empty your personal basket before importing this group.</small>}
-        <Button disabled={disabled||!summary?.items?.length||g.cart.lines?.length>0} onClick={()=>void run(async()=>{
+        <Button variant="primary" disabled={disabled||!summary?.items?.length||g.cart.lines?.length>0} onClick={()=>void run(async()=>{
           await request('/'+group.id+'/import',{},true)
           setGroup(null);setSummary(null);await g.refreshCart()
           setNotice('Group added to your basket. Review and explicitly confirm when ready.')
@@ -83,14 +83,14 @@ export function GroupGuest({token}){
   useEffect(()=>{setMenu(null);pending.current=null},[diet,avoid])
   return <main className="group-guest">
     <section className="group-panel group-guest-card">
-      <div className="brand">Twiggy <i>Genie</i></div>
-      <h1>Join the table.</h1>
-      <p>Choose something for the shared order. The host reviews the basket and places the simulated order.</p>
+      <div className="brand">twiggy<span>genie</span></div>
+      <h1>Join group order</h1>
+      <p>Choose a dish. The host reviews and confirms the order.</p>
       <label>Your diet<select value={diet} onChange={e=>setDiet(e.target.value)} disabled={busy}>{Object.entries(diets).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       <fieldset disabled={busy}><legend>Exclude allergens</legend>{allergens.map(a=><label className="group-check" key={a}><input type="checkbox" checked={avoid.includes(a)} onChange={e=>setAvoid(v=>e.target.checked?[...v,a]:v.filter(x=>x!==a))}/>{a.replace('_',' ')}</label>)}</fieldset>
       <small>Your selected dietary rules are shared with the host. Every item must respect the strictest diet and combined exclusions. Food metadata cannot guarantee protection from cross-contact.</small>
-      <Button disabled={busy} onClick={()=>void run(load)}>{busy?'Checking...':'See compatible dishes'}</Button>
-      {menu&&<><h2>{menu.restaurant}</h2><p>{menu.city} · {money(menu.remaining)} remaining</p><small>{menu.note}</small><ul className="group-menu">{menu.items.map(d=><li key={d.dish_id}><span><strong>{d.name}</strong><small>{money(d.price)}</small></span><Button disabled={busy} onClick={()=>void run(async()=>{
+      <Button variant="primary" disabled={busy} onClick={()=>void run(load)}>{busy?'Checking...':'See compatible dishes'}</Button>
+      {menu&&<><h2>{menu.restaurant}</h2><p>{menu.city} / {money(menu.remaining)} remaining</p><small>{menu.note}</small><ul className="group-menu">{menu.items.map(d=><li key={d.dish_id}><span><strong>{d.name}</strong><small>{money(d.price)}</small></span><Button disabled={busy} onClick={()=>void run(async()=>{
         if(pending.current?.dish_id!==d.dish_id)pending.current={dish_id:d.dish_id,quantity:1,request_id:crypto.randomUUID()}
         await request('/guest/add',{token,diet,allergens:avoid,...pending.current})
         pending.current=null;setNotice('Added to the shared basket. No order has been placed.');await load()

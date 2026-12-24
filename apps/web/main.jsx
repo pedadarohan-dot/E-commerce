@@ -1,19 +1,16 @@
 /* global document, FormData, window */
 import {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {GlassButton as Button} from '@/components/liquid-glass/glass-button'
+import {GlassButton} from '@/components/liquid-glass/glass-button'
+import {Button} from './ui'
 import {GlassSurfaceProvider} from '@/components/liquid-glass/glass-surface'
-import {GlassCard} from '@/components/liquid-glass/glass-card'
 import {GlassInput} from '@/components/liquid-glass/glass-input'
-import {GlassTabs} from '@/components/liquid-glass/glass-tabs'
 import {GlassDialog, GlassDialogContent, GlassDialogTitle, GlassDialogDescription, GlassDialogFooter, GlassDialogClose} from '@/components/liquid-glass/glass-dialog'
 import {GlassToaster, toast} from '@/components/liquid-glass/glass-toast'
 import {useGenie} from './useGenie'
 import {GroupHost,GroupGuest} from './groups'
 import './style.css'
 
-const green='bg-[#104d39] text-white'
-const orange='bg-[#ac310e] text-white'
 const money=n=>'₹'+Number(n??0).toLocaleString('en-IN')
 const cities=['Bengaluru','Mumbai','Delhi','Hyderabad','Chennai','Pune']
 const diets={veg:'Vegetarian',jain:'Jain',eggetarian:'Eggetarian',nonveg:'Non-vegetarian'}
@@ -39,14 +36,14 @@ function Preferences({g,close}) {
   }
   return <dialog ref={dialog} id="profile-dialog" aria-labelledby="pref-title" onCancel={close}>
     <form onSubmit={submit} className="prefs">
-      <div className="row"><h2 id="pref-title">{login?'Sign in':'Your preferences'}</h2><Button type="button" aria-label="Close preferences" onClick={close}>×</Button></div>
+      <div className="row"><h2 id="pref-title">{login?'Sign in':'Your preferences'}</h2><Button type="button" className="icon-control" aria-label="Close preferences" onClick={close}>×</Button></div>
       {!login&&<>
         <div className="pair"><label>City<select name="city" defaultValue={p?.city}>{cities.map(c=><option key={c}>{c}</option>)}</select></label>
         <label>Diet<select name="diet" defaultValue={p?.diet}>{Object.entries(diets).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
         <label>Allergens, separated by commas<input name="allergens" defaultValue={p?.allergens?.join(', ')} placeholder="peanut, dairy"/></label>
         <label>Budget (₹)<input type="number" name="budget" required min="1" step="0.01" defaultValue={p?.budget??500}/></label>
         <label>Address for your account<input name="address" defaultValue={p?.address??''} autoComplete="street-address"/></label>
-        {!p&&<Button material="tinted" className={green} id="demo-start" type="submit" disabled={g.busy}>Start demo</Button>}
+        {!p&&<Button variant="primary" id="demo-start" type="submit" disabled={g.busy}>Start demo</Button>}
       </>}
       {!p&&<>
         <button id="account-login" type="button" className="link" onClick={g.toggleAccountMode}>{login?'Create account or try demo':'Already registered? Sign in'}</button>
@@ -54,7 +51,7 @@ function Preferences({g,close}) {
         <label>Password<input name="password" type="password" minLength={12} autoComplete={login?'current-password':'new-password'} placeholder="At least 12 characters"/></label>
       </>}
       {g.error&&<p role="alert">{g.error}</p>}
-      <Button id="account-submit" material="tinted" className={orange} type="submit" disabled={g.busy}>{p?'Save preferences':login?'Sign in':'Create account'}</Button>
+      <Button id="account-submit" variant={p||login?"primary":"secondary"} type="submit" disabled={g.busy}>{p?'Save preferences':login?'Sign in':'Create account'}</Button>
     </form>
   </dialog>
 }
@@ -63,18 +60,19 @@ function Menu({g,draft}){
   const {filters:f,catalogue:c,profile:p}=g
   const dishes=p?c.dishes??[]:examples.map(([art,name,prompt])=>({art,name,prompt}))
   return <section className="menu-block">
-    <div className="row"><h2>{p?'On the menu in '+p.city:'Try a request'}</h2>
+    <div className="row"><h2>{p?'Menu in '+p.city:'Example requests'}</h2>
       {p&&<button className="link" onClick={()=>g.setFilters({diet:'',cuisine:'',max_eta:'',max_price:''})}>Reset filters</button>}</div>
     {p&&<div id="filters">
-      <GlassTabs aria-label="Price per dish" value={String(f.max_price||'all')} onValueChange={v=>g.setFilters({max_price:v==='all'?'':v})} options={[{value:'all',label:'Any price'},{value:'300',label:'≤ ₹300'},{value:'500',label:'≤ ₹500'}]}/>
+      <select aria-label="Price per dish" value={f.max_price||""} onChange={x=>g.setFilters({max_price:x.target.value})}><option value="">Any price</option><option value="300">300 or less</option><option value="500">500 or less</option></select>
       <select id="cuisine" aria-label="Cuisine" value={f.cuisine} onChange={e=>g.setFilters({cuisine:e.target.value})}><option value="">All cuisines</option>{['South Indian','North Indian','Chinese','Biryani','Desserts','Healthy','Street Food','Seafood'].map(v=><option key={v}>{v}</option>)}</select>
       <select aria-label="Diet" value={f.diet} onChange={e=>g.setFilters({diet:e.target.value})}><option value="">My diet</option>{Object.entries(diets).slice(0,3).map(([v,l])=><option value={v} key={v}>{l}</option>)}</select>
       <select aria-label="Delivery time" value={f.max_eta} onChange={e=>g.setFilters({max_eta:e.target.value})}><option value="">Any ETA</option>{[20,30,45].map(t=><option value={t} key={t}>{t} min</option>)}</select>
     </div>}
     <div id="menu" aria-live="polite">{p&&c.loading?'Looking for dishes…':p&&c.error?c.error:!dishes.length?'No matches. Try another cuisine or time.':dishes.slice(0,3).map(d=>
       <button key={d.dish_id??d.name} disabled={g.busy} className="dish" onClick={()=>p?g.sendChat('add '+d.dish_id):draft(d.prompt)}>
-        <span className={'art '+d.art}>{d.art?<img alt="" src={'/art/'+d.art+'.svg'}/>:<svg className="food-type" aria-hidden="true" viewBox="0 0 100 80" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M17 36 Q50 42 83 36 Q78 65 50 65 Q22 65 17 36Z" fill="#fff8de"/><path d="M34 68H66 M36 28Q30 24 36 19T36 10 M50 28Q44 24 50 19T50 10 M64 28Q58 24 64 19T64 10"/></svg>}<b aria-hidden="true">{p?'+':'↗'}</b></span>
-        <span><strong>{d.name}</strong><small>{p?d.restaurant+' · '+d.eta_minutes+' min':d.prompt}</small><span className="action">{p?money(d.price)+' · Add to basket':'Edit request'}</span></span>
+        <span className={'art '+d.art}>{d.art?<img alt="" src={'/art/'+d.art+'.svg'}/>:<svg className="food-type" aria-hidden="true" viewBox="0 0 100 80" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M17 36 Q50 42 83 36 Q78 65 50 65 Q22 65 17 36Z" fill="#fff8de"/><path d="M34 68H66 M36 28Q30 24 36 19T36 10 M50 28Q44 24 50 19T50 10 M64 28Q58 24 64 19T64 10"/></svg>}</span>
+        <span className="dish-info"><strong>{d.name}</strong><small>{p?d.restaurant:d.prompt}</small>{p&&<small className="dish-time">{d.eta_minutes} min</small>}</span>
+        <span className="dish-action">{p?<><strong>{money(d.price)}</strong><span className="add-cue">Add</span></>:<span className="add-cue">Try request</span>}</span>
       </button>)}</div>
   </section>
 }
@@ -83,19 +81,19 @@ function Basket({g,open}){
   const {cart,order,busy}=g
   const lines=linesOf(cart)
   return <aside id="basket" tabIndex={-1}>
-    <div className="row"><h2>Your basket</h2><b id="basket-count">{lines.reduce((n,l)=>n+l.quantity,0)}</b></div>
+    <div className="row"><h2>Your basket</h2><b id="basket-count" className={lines.length?"":"empty-count"}>{lines.reduce((n,l)=>n+l.quantity,0)}</b></div>
     {order&&<div id="order-status" role="status">Order {order.status.toLowerCase().replaceAll('_',' ')}</div>}
     <div id="cart-lines">{lines.length?lines.map(l=><div className="line" key={l.dish_id}>
-      <strong>{nameOf(l)}</strong><small>{cart.restaurant} · {cart.eta_minutes} min</small>
+      <strong>{nameOf(l)}</strong><small>{cart.restaurant}</small><small className="dish-time">{cart.eta_minutes} min</small>
       <div className="row"><div className="cart-controls">
         <Button disabled={busy} aria-label={'Decrease '+nameOf(l)} onClick={()=>g.sendChat(l.quantity===1?'remove '+l.dish_id:'set '+l.dish_id+' to '+(l.quantity-1))}>−</Button>
         {l.quantity}
         <Button disabled={busy} aria-label={'Increase '+nameOf(l)} onClick={()=>g.sendChat('set '+l.dish_id+' to '+(l.quantity+1))}>+</Button></div>
-        {money(l.line_total??l.price*l.quantity)}</div></div>):<p>{order?'Follow your order here.':'Your basket is empty. Choose a dish or ask Genie for a suggestion.'}</p>}</div>
+        {money(l.line_total??l.price*l.quantity)}</div></div>):<p>{order?'Follow your order here.':'Your basket is empty.'}</p>}</div>
     <div className="row total">Subtotal<strong id="cart-total">{priceOf(cart)}</strong></div>
-    {lines.length>0&&<Button id="review" material="tinted" className={green+' w-full'} disabled={busy} onClick={()=>g.sendChat('preview')}>Review order</Button>}
-    <button className="link" disabled={busy} onClick={open}>{g.profile?diets[g.profile.diet]+' · '+money(g.profile.budget)+' budget':'Set city, diet & budget'}</button>
-    <small>Weather data: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small><small>Simulated orders · No payment</small>
+    {lines.length>0&&<Button id="review" variant="primary" className="w-full" disabled={busy} onClick={()=>g.sendChat('preview')}>Review order</Button>}
+    <button className="link preferences-link" disabled={busy} onClick={open}>{g.profile?diets[g.profile.diet]+", "+money(g.profile.budget)+" budget":"Set city, diet and budget"}</button>
+    <small className="demo-disclaimer">Simulated orders only. No payment.</small>
   </aside>
 }
 
@@ -105,7 +103,7 @@ function Review({g}){
   return <GlassDialog open onOpenChange={v=>{if(!v)answer('no')}}>
     <GlassDialogContent id="preview" optics={{frame:false}}>
       <GlassDialogTitle>{p.challenge?'Approve this amount again?':'Review your order'}</GlassDialogTitle>
-      <GlassDialogDescription>{p.restaurant} · {p.eta_minutes} min · Simulated order</GlassDialogDescription>
+      <GlassDialogDescription><span>{p.restaurant}</span><span>{p.eta_minutes} min</span><span>Simulated order</span></GlassDialogDescription>
       <div className="min-h-0 overflow-auto">{linesOf(p).map(l=><p key={l.dish_id}>{l.quantity} × {nameOf(l)}</p>)}
       <strong>Total {priceOf(p)}</strong></div>
       <GlassDialogFooter><GlassDialogClose>Keep editing</GlassDialogClose>
@@ -179,7 +177,7 @@ function VoiceControls({draft,busy,lastReply}){
       <select aria-label="Speech language" value={language} disabled={listening} onChange={e=>setLanguage(e.target.value)}><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option></select></>:<small>Voice input unavailable here. Type instead.</small>}
       {canSpeak&&lastReply&&<Button type="button" id="voice-output" disabled={busy||listening} aria-pressed={speaking} onClick={speak}>{speaking?'Stop reading':'Read reply'}</Button>}
     </div>
-    {Speech&&<small>Microphone is optional. Your browser may process speech online; review the transcript before sending.</small>}
+    {Speech&&<small>Speech may be processed by your browser. Review the transcript before sending.</small>}
     <small role="status">{status}</small>
   </div>
 }
@@ -206,35 +204,34 @@ function App(){
   const jump=()=>{const el=document.getElementById('basket');el.focus();el.scrollIntoView({block:'nearest'})}
   return <>
     <header><nav>
-      <div className="brand"><span aria-hidden="true">✦</span>Twiggy <i>Genie</i></div>
+      <div className="brand">twiggy<span>genie</span></div>
       <Button id="profile-open" disabled={g.busy} onClick={open}>{g.profile?.city??'Preferences'}</Button>
       {g.profile&&<button id="signout" disabled={g.busy} className="link" onClick={()=>{setText('');void g.signOut()}}>Sign out</button>}
-      <Button id="bag" material="tinted" className={green} onClick={jump}>Basket · {priceOf(g.cart)}</Button>
+      <Button id="bag" onClick={jump}><span>Basket</span><strong>{priceOf(g.cart)}</strong></Button>
     </nav></header>
     <main>
       <div className="min-w-0">
         <section className="concierge">
-          <img className="plate" alt="" src="/art/dosa.svg"/>
-          <h1>What are you<br/><em>craving?</em></h1>
+          <h1>Find a meal</h1>
           <form id="chat-form" onSubmit={submit}>
             <GlassInput size="lg" id="chat-input" aria-label="Message Genie" placeholder="Ask for a dish…" clearLabel="Clear request" value={text} onValueChange={setText} disabled={g.busy} className="w-full min-w-0 bg-white/90 text-stone-950"/>
-            <Button id="send" size="lg" type="submit" disabled={g.busy} material="tinted" className={orange}>{g.busy?'Wait…':'Ask ↑'}</Button>
+            <GlassButton id="send" size="lg" type="submit" disabled={g.busy} material="tinted" className="bg-[#143d2f] text-white">{g.busy?"Wait":"Ask"}</GlassButton>
           </form>
           <VoiceControls draft={draft} busy={g.busy} lastReply={g.messages.filter(m=>m.kind==="genie").at(-1)?.text}/>
-          {!g.messages.length&&<div id="quick">{choices.map(c=><button key={c} onClick={()=>draft(c)}>{c}</button>)}<button onClick={()=>draft('Suggest something for now')}>For this time of day</button><button onClick={()=>draft('Suggest something for the current weather')}>For the weather</button><button onClick={()=>draft('Mujhe spicy dosa chahiye 300 rupaye se kam, 30 min mein, moongfali nahi, veg hoon')}>Try Hinglish</button></div>}
+          {!g.messages.length&&<div id="quick"><div className="quick-row">{choices.map(c=><button key={c} onClick={()=>draft(c)}>{c}</button>)}</div><div className="quick-row quick-context"><button onClick={()=>draft('Mujhe spicy dosa chahiye 300 rupaye se kam, 30 min mein, moongfali nahi, veg hoon')}>Try Hinglish</button><button onClick={()=>draft('Suggest something for now')}>Time of day</button><button onClick={()=>draft('Suggest something for the current weather')}>Current weather</button></div></div>}
         </section>
         <div id="messages" ref={history} role="log">{g.messages.map(m=><p key={m.id} className={m.kind}>{m.text}{m.kind==="genie"&&m.text.includes("Weather: Open-Meteo.")&&<small> <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather source</a></small>}</p>)}</div>
-        {g.trace.length>0&&<details id="trace" open><summary>Genie’s steps</summary>{g.trace.map(t=><span key={t.id}>{t.name} {t.detail}</span>)}</details>}
+        {g.trace.length>0&&<details id="trace" open><summary>Tool activity</summary>{g.trace.map(t=><span key={t.id}>{t.name} {t.detail}</span>)}</details>}
         {g.error&&!prefs&&<p role="alert">{g.error}</p>}
-        {g.options.map(o=><button className="option" key={o.dish_id} onClick={()=>g.sendChat('add '+o.dish_id)}>{o.name} · {money(o.price)} · {o.eta_minutes} min</button>)}
+        {g.options.map(o=><button className="option" key={o.dish_id} onClick={()=>g.sendChat("add "+o.dish_id)}><span>{o.name}</span><small>{o.eta_minutes} min</small><strong>{money(o.price)}</strong></button>)}
         <Menu g={g} draft={draft}/>
       </div>
       <div className="side min-w-0">
-        <GlassCard className="w-full" adaptive={false}><Basket g={g} open={open}/></GlassCard>
+        <div className="basket-panel"><Basket g={g} open={open}/></div>
         {g.profile&&<GroupHost key={g.profile.id} g={g}/>}
         <Button popoverTarget="ordering-guide">How ordering works</Button>
-          <div popover="auto" id="ordering-guide"><GlassCard className="p-6" adaptive={false}><strong>You choose when to order</strong>
-          <p>Check the basket, then confirm the preview. Orders over ₹2,000 need a second yes. You can decline and keep editing.</p></GlassCard></div>
+          <div popover="auto" id="ordering-guide"><section className="guide-content"><strong>You choose when to order</strong>
+          <p>Check the basket, then confirm the preview. Orders over ₹2,000 need a second yes. You can decline and keep editing.</p></section></div>
       </div>
     </main>
     {prefs&&<Preferences g={g} close={saved=>{if(saved!==true)queue('');setPrefs(false)}}/>}
