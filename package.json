@@ -24,12 +24,15 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "eslint": "^10.17.0",
+    "playwright": "1.66.1",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   },
   "scripts": {
+    "eval": "node evals/run.mjs",
+    "test:browser": "node tests/browser.mjs",
     "smoke:mcp": "tsx apps/server/src/smoke.ts",
     "dev": "tsx watch apps/server/src/index.ts",
     "start": "node dist/apps/server/src/index.js",
