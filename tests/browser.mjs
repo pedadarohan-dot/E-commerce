@@ -10,6 +10,7 @@ const viewports = [
   { name: 'phone-320', width: 320, height: 700, reducedMotion: 'reduce', enlargedText: true, webglOff: true },
   { name: 'phone-390', width: 390, height: 844, reducedMotion: 'reduce' },
   { name: 'small-tablet-600', width: 600, height: 900 },
+  { name: 'compact-774', width: 774, height: 686 },
   { name: 'tablet-768', width: 768, height: 1024 },
   { name: 'tablet-landscape-1024', width: 1024, height: 768 },
   { name: 'desktop-1440', width: 1440, height: 900 },
@@ -43,6 +44,14 @@ try {
     await page.goto(origin)
 
     const input = page.locator('#chat-input')
+    if (viewport.width === 774) {
+      const focusStyle = () => page.locator('#chat-form').evaluate(el => window.getComputedStyle(el).outlineStyle)
+      await input.click()
+      assert.equal(await focusStyle(), 'none')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
+      assert.equal(await focusStyle(), 'solid')
+    }
     await page.locator('#quick button').first().press('Enter')
     assert.match(await input.inputValue(), /Spicy/)
     await input.clear()
@@ -52,6 +61,17 @@ try {
     await profileDialog.waitFor({ state: 'visible' })
     await page.keyboard.press('Tab')
     assert.ok(await profileDialog.locator(':focus').count(), `${viewport.name}: keyboard focus remains in profile dialog`)
+    if (viewport.width === 774 || viewport.width === 320) {
+      const city = profileDialog.locator('[name=city]')
+      await city.click()
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      assert.equal(await city.inputValue(), 'Mumbai')
+      await profileDialog.locator('[name=diet]').click()
+      await page.keyboard.press('Escape')
+      assert.ok(await profileDialog.isVisible())
+      await city.selectOption('Bengaluru')
+    }
     if (viewport.width === 390) {
       const email = randomUUID()+'@example.test', password = randomUUID()
       await page.fill('[name=address]', 'Demo street')

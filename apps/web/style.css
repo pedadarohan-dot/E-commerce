@@ -4,7 +4,13 @@
 body{background:radial-gradient(ellipse at 85% 15%,#ffe6c5,transparent 42%),#fffaf3;min-height:100dvh}
 button,select,summary{cursor:pointer}
 button:disabled{cursor:wait}
-:focus-visible,#chat-form:focus-within{outline:3px solid #176654;outline-offset:3px}
+#chat-input:focus{outline:none}
+:focus-visible:not(#chat-input),html:not([data-pointer]) #chat-form:has(#chat-input:focus-visible){
+  outline:2px solid #863814;outline-offset:3px
+}
+html[data-pointer] .prefs input:focus-visible{outline:none;box-shadow:0 0 0 2px #ab55251c}
+#chat-form:focus-within{background:#fffaf1c9}
+#chat-form{transition:background-color .16s ease}
 header{position:sticky;top:0;z-index:5;padding-top:env(safe-area-inset-top);background:#fffaf3f5;border-bottom:var(--rule)}
 nav,main{width:min(1240px,92%);margin:auto}
 nav,.row,.cart-controls,#quick,#filters{display:flex;align-items:center;gap:10px}
@@ -52,7 +58,7 @@ small,.action{display:block;font-size:.88rem;color:#605548;margin-top:4px}
 #messages .you{background:var(--pine);color:white;margin-left:auto}
 #trace{font-size:.84rem;color:#584733;padding:10px 0;overflow-wrap:anywhere}
 #trace span{display:inline-block;padding:4px 8px;background:#f6ead9;margin:4px 4px 0 0;border-radius:8px}
-#profile-dialog{margin:auto;border-radius:26px;width:min(445px,94vw);max-height:90dvh;background:#fffaf3;color:inherit}
+#profile-dialog{margin:auto;border-radius:26px;width:min(445px,94vw);max-height:90dvh;scrollbar-width:thin;scrollbar-color:#d9c6b4 transparent;background:#fffaf3;color:inherit}
 #profile-dialog::backdrop{background:#22170766}
 .prefs,.prefs label{display:grid;gap:6px;min-width:0}
 .prefs{padding:24px;gap:14px}.prefs label{font-size:.92rem;font-weight:600}
@@ -87,3 +93,51 @@ small,.action{display:block;font-size:.88rem;color:#605548;margin-top:4px}
 #ordering-guide{position:fixed;inset:0;margin:auto;width:min(90vw,360px);color:inherit;background:#fffbf3ed;border-radius:26px;box-shadow:0 12px 40px #39230533}
 #ordering-guide p{margin-top:10px}
 #filters [role=tab]{color:#4a3f36}
+/* Keep the platform picker where customizable selects aren't available. */
+@supports (appearance:base-select) and selector(::picker(select)){
+  select,select::picker(select){appearance:base-select}
+  select,#filters select{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding-inline:14px;min-height:44px;color:#302920;
+    border-radius:15px;background:linear-gradient(#fffefd,#fffaf3);
+    border:1px solid #dfd5c8;box-shadow:0 2px 3px #462b1110;
+    transition:border-color .16s,box-shadow .16s,background-color .16s
+  }
+  .prefs select{width:100%;font-size:.94rem;font-weight:500}
+  select::picker-icon{
+    content:"";width:8px;height:8px;flex:none;border:solid #796452;
+    border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);
+    transition:transform .18s cubic-bezier(.2,.75,.3,1)
+  }
+  select:open::picker-icon{transform:translateY(2px) rotate(225deg)}
+  select:hover,#filters select:hover{border-color:#c5aa91}
+  select:open,#filters select:open{border-color:#ba8963;box-shadow:0 0 0 3px #bc75341a}
+  select::picker(select){
+    margin-block:6px;padding:5px;min-width:min(max(170px,anchor-size(width)),90vw);max-width:calc(100vw - 20px);
+    max-height:min(320px,48dvh);overflow:auto;overscroll-behavior:contain;
+    border:1px solid #e3d5c5;border-radius:18px;background:#fffdf9;color:#302920;
+    box-shadow:0 14px 38px #42210622,0 3px 8px #4221060e;
+    scrollbar-width:thin;opacity:0;transform:translateY(-4px) scale(.98);
+    transition:opacity .15s,transform .18s cubic-bezier(.2,.85,.26,1),display .18s allow-discrete,overlay .18s allow-discrete
+  }
+  select:open::picker(select){opacity:1;transform:none}
+  @starting-style{select:open::picker(select){opacity:0;transform:translateY(-4px) scale(.98)}}
+  select option{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:9px 12px;min-height:44px;border-radius:12px;
+    font-size:.94rem;font-weight:450;cursor:pointer;transition:background-color .12s
+  }
+  select option:checked{background:#ffebd8;color:#863814;font-weight:650}
+  select option::checkmark{order:1;content:"✓";font-weight:700}
+  select option:hover{background:#f6eee4}
+  select option:focus-visible{outline-offset:-3px}
+  html[data-pointer] select option:focus-visible{outline:none;background:#f7ede0}
+  @media(max-width:480px){
+    #filters select{padding-inline:10px;font-size:.9rem}
+    .pair{grid-template-columns:1fr}
+    .prefs select{font-size:1rem}
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  select::picker(select),select::picker-icon{transition:none!important}
+}

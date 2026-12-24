@@ -114,7 +114,23 @@ function Review({g}){
 }
 
 
+// Text inputs match :focus-visible even after a mouse click.
+function useFocusMode(){
+  useEffect(()=>{
+    const root=document.documentElement
+    const pointer=()=>{root.dataset.pointer=''}
+    const keyboard=e=>{if(e.key==='Tab')delete root.dataset.pointer}
+    document.addEventListener('pointerdown',pointer,true)
+    document.addEventListener('keydown',keyboard,true)
+    return ()=>{
+      document.removeEventListener('pointerdown',pointer,true)
+      document.removeEventListener('keydown',keyboard,true)
+    }
+  },[])
+}
+
 function App(){
+  useFocusMode()
   const g=useGenie()
   const [prefs,setPrefs]=useState(false)
   const [text,setText]=useState('')
