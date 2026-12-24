@@ -4,7 +4,9 @@
 
 Genie streams an ordering conversation alongside an editable basket, actual tool calls and live order updates. All orders are simulated. Use synthetic data only. The browser agent and external clients use the same authenticated Streamable HTTP tools.
 
-**Local test access.** After startup open [Genie](http://127.0.0.1:3100/). Open **Preferences**. Choose Bengaluru, vegetarian, peanut exclusion and ₹500. Select **Start demo** for a fresh 24-hour user. For a persistent test login enter a synthetic address, a unique email at example.test and a disposable password of 12–128 characters. Create an account and use **Sign in** with those details after logout. No shared credentials are published.
+**Try the [live demo](https://twiggy-genie-production-2fdcad04.up.railway.app/)** or open [Genie locally](http://127.0.0.1:3100/). Open **Preferences**. Choose Bengaluru, vegetarian, peanut exclusion and ₹500. Select **Start demo** for a fresh 24-hour user. For a persistent test login enter a synthetic address, a unique email at example.test and a disposable password of 12–128 characters. Create an account and use **Sign in** with those details after logout. No shared credentials are published.
+
+The hosted MCP endpoint is `https://twiggy-genie-production-2fdcad04.up.railway.app/mcp`. Request a fresh token with `POST /api/eval/token` on the same origin. Railway Free services may sleep between requests.
 
 Try “something spicy under ₹300 in 30 minutes, no peanuts, I am vegetarian”. Review the price and ETA, select **Keep editing**, then try “make it two”. The spending ceiling still applies. For a quantity and swap demo use a fresh ₹1,000 Bengaluru table, “add D0001”, “make it two” and “swap it for something less spicy”. Only an explicit yes to the current preview can place it. A new approval is required above ₹2,000.
 
@@ -27,7 +29,7 @@ Each case starts with a fresh profile and a ₹500 default if omitted. The evalu
 
 **Failure and fix.** An initial run scored 18/40 and missed the spice floor in the first request. A plain “spicy” now requests level 4 or higher. The parser also handles “for two”, cuisine names and dietary phrasing. A separate swap regression treated “it” as a dish name. The agent now resolves a single cart line and tests that the replacement is strictly milder with the same quantity.
 
-**Verification boundary.** Local Chrome checks span nine viewports, including mobile signup and login, keyboard confirmation and a live ACCEPTED event. No public URL is verified. Railway Free deployment requires repository access, persistent PostgreSQL and a generated HTTPS origin. See the [container and deployment checklist](ARCHITECTURE.md#railway-free-deployment). Trial credits are insufficient authorization. Migrate and seed before serving. Remote Inspector after idle, hosted restart persistence and a public incognito run are outstanding.
+**Hosted checks, December 24.** On commit 6ad90b3, HTTPS health returned 200 and authenticated Inspector listed all eight tools. The remote SDK run verified isolation, unchanged carts after refusals, stale preview rejection, a second approval for ₹3,430, safe replay and cancellation. A fresh 390 × 844 Chrome session with reduced motion declined a preview, requested another, confirmed a simulated order and saw it accepted. A reduced viewport simulated keyboard space. Local Chrome checks cover nine layouts. See the [deployment checklist](ARCHITECTURE.md#railway-free-deployment).
 
 Local mode needs no provider. Optional Gemini ranking requires an approved free-only key, verified available model and explicit environment flags from .env.example. The flag attests to external verification and does not itself check billing. The optional path streams a constrained selection from Gemini, while dialogue and tool execution stay in code. No live Gemini stream or quota was verified. A provider error stops selection without switching providers.
 
@@ -75,7 +77,7 @@ POST /api/auth/signup accepts email, password (12–128 characters) and a nested
 - Local Windows Node 24.15.0 and PostgreSQL 16 passed clean install, lint, typecheck, build and five Vitest integration tests. npm 12 blocked optional installation scripts for argon2 and esbuild. The actual hashing, TS execution and tests passed without changing approvals.
 - Applied both migrations, reran them, then seeded twice. SQL returned 120 unique restaurants in six cities, nine closed, 3,000 unique dishes and minimum spice 0. Preserve level zero despite the organizer field summary.
 - Compiled service returned HTTP 200 on GET /health and 401 on unauthenticated profile access. Two identical eval requests produced different owners. Changing A’s budget to ₹300 left B at ₹500. Tests cover all four diets, invalid login, logout, spoofed IDs, expiry and cleanup. No tokens or personal data recorded.
-- Staging and Gemini streaming remain unverified. No project-linked authorized free hosting target, deployed database or Gemini credentials were found. Do not reuse local test credentials publicly.
+- The public demo uses the deterministic parser. Live Gemini streaming and Gemini evaluation require verified free quota and secure credentials. Do not reuse local test credentials publicly.
 - AI usage log, Dec 21. Codex integrated identity, contracts, migrations and verification. Three gpt-6-luna workers assisted with CI, catalogue import and integration tests. The lead reviewed the changes and ran the gates.
 
 ## Day 2 commerce checkpoint · December 22, 2026
