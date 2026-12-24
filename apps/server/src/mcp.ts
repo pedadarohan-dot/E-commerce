@@ -8,6 +8,7 @@ import { registerTools } from './tools.js'
 function trusted(req:express.Request) {
   const host=req.get('host')
   if (!host) return false
+  if (req.socket.remoteAddress==='127.0.0.1' && host==='127.0.0.1:'+req.socket.localPort && !req.get('origin')) return true
   const configured=process.env.APP_ORIGIN
   if (configured) {
     if (host.toLowerCase()!==new URL(configured).host) return false

@@ -1,0 +1,35 @@
+import {describe,expect,it} from 'vitest'
+import {parseIntent} from '../apps/server/src/intent.js'
+
+describe('parseIntent',()=>{
+  it('extracts ordering query and deterministic constraints',()=>{
+    expect(parseIntent('order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian')).toMatchObject({action:'search',diet:'veg',allergens:['peanut'],under:300,max_total:300,max_eta:30})
+    expect(parseIntent('a vegetarian dinner without dairy under 350')).toMatchObject({action:'search',diet:'veg',allergens:['dairy'],under:350})
+    expect(parseIntent('order 10 paneer biryanis for the office')).toMatchObject({action:'search',quantity:10,query:'paneer biryanis office'})
+    expect(parseIntent('get me a light jain lunch')).toMatchObject({action:'search',diet:'jain'})
+  })
+  it('handles quantity changes with IDs and conversational referents',()=>{
+    expect(parseIntent('set D0001 to 2')).toEqual({action:'set',dish_id:'D0001',quantity:2})
+    expect(parseIntent('add D0001')).toMatchObject({action:'search',dish_id:'D0001'})
+    expect(parseIntent('make it two')).toEqual({action:'set',quantity:2})
+    expect(parseIntent('make it two').dish_id).toBeUndefined()
+  })
+  it('routes swap, remove, tracking, cancellation and cart requests',()=>{
+    expect(parseIntent('swap paneer for tofu')).toMatchObject({action:'swap',target:'paneer',query:'tofu'})
+    expect(parseIntent('swap it for something less spicy')).toMatchObject({action:'swap',target:'it',lessSpicy:true})
+    expect(parseIntent('remove D0001')).toEqual({action:'remove',dish_id:'D0001'})
+    expect(parseIntent('track my order')).toEqual({action:'track'})
+    expect(parseIntent('cancel my order')).toEqual({action:'cancel'})
+    expect(parseIntent('show my cart')).toEqual({action:'view'})
+  })
+  it('keeps exclusions and preference constraints alongside intent actions',()=>{
+    expect(parseIntent('chicken biryani for two, no peanuts, I am vegetarian')).toMatchObject({action:'search',query:'chicken biryani',quantity:2,allergens:['peanut'],diet:'veg'})
+    expect(parseIntent('order a dish that arrives in 20 minutes without soy')).toMatchObject({action:'search',max_eta:20,allergens:['soy']})
+    expect(parseIntent('I want desserts')).toMatchObject({action:'search',query:'desserts'})
+  })
+  it('asks for clarification when no item or usable preference is stated',()=>{
+    expect(parseIntent('')).toEqual({action:'clarify'})
+    expect(parseIntent('something nice')).toEqual({action:'clarify'})
+    expect(parseIntent('do you have food?')).toEqual({action:'clarify'})
+  })
+})

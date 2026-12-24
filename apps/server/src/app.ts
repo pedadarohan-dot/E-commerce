@@ -8,6 +8,7 @@ import { authenticate, cookieName, issue, register, sessionSeconds } from './ide
 import { health } from './health.js'
 import { commerce } from './commerce.js'
 import { mcp } from './mcp.js'
+import { chat } from './chat.js'
 
 const projection = 'user_id AS id, city, address, latitude, longitude, diet, allergens, budget_paise::float8 / 100 AS budget, revision'
 const cookieOptions = {
@@ -18,6 +19,7 @@ export function createApp(pool: Pool) {
   const app = express()
   app.use(helmet())
   app.get('/health', health)
+  app.use(express.static('apps/web'))
   app.use('/mcp',mcp(pool))
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store')
@@ -81,6 +83,7 @@ export function createApp(pool: Pool) {
         Boolean(p.city || p.address || p.coordinates),p.coordinates?.latitude,p.coordinates?.longitude])
     res.json(rows[0])
   })
+  app.post('/api/chat',chat(pool))
   app.use('/api',commerce(pool))
   const errors: express.ErrorRequestHandler = (error, _req, res, _next) => {
     res.sendStatus([400,413,415].includes(error.status) ? error.status : 500)
