@@ -19,3 +19,14 @@ it('requires populated storage before listening',async()=>{
     await expect(checkDatabase(pool)).rejects.toThrow('Database not ready')
   } finally { await pool.end() }
 })
+
+it('only derives the hosted origin from a Railway-issued hostname', async()=>{
+  const {publicOrigin}=await import('../apps/server/src/startup.js')
+  const env={NODE_ENV:'production',PORT:'8282',RAILWAY_PUBLIC_DOMAIN:'twiggy-test.up.railway.app'}
+  expect(listener(env)).toEqual({host:'0.0.0.0',port:8282})
+  expect(publicOrigin(env)).toBe('https://twiggy-test.up.railway.app')
+  expect(publicOrigin({...env,APP_ORIGIN:'https://demo.example'})).toBe('https://demo.example')
+  for(const domain of ['example.org','bad.up.railway.app/','bad.up.railway.app@evil.test','']){
+    expect(()=>listener({...env,RAILWAY_PUBLIC_DOMAIN:domain})).toThrow()
+  }
+})

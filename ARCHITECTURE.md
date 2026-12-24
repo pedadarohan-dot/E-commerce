@@ -54,3 +54,14 @@ Each credential has separate in-memory consent state. Only an isolated yes or th
 ## Trade-offs
 
 Run one application replica. Restarting loses conversational handles and recent-order pointers. Database orders and carts persist. Request a new preview after a restart. Multiple replicas would require shared turn state and locking. Demo tokens in session storage are accessible to page scripts, so keep the same-origin content policy and use disposable data. Unknown dishes and unsupported phrasing can cause false refusals. Allergen metadata cannot rule out kitchen cross-contact. Public host, TLS proxy, idle behavior and model quota still need independent verification.
+
+## Railway Free deployment
+
+The root Dockerfile builds the React site and Node API in one image. Only compiled output, production dependencies, migration SQL and package metadata enter the runtime stage. The container runs as the unprivileged node user. Use one app service, one private PostgreSQL service with a persistent 0.5 GB volume and no public database endpoint.
+
+1. Connect only the project repository on main. Set DATABASE_URL by referencing the private PostgreSQL connection variable in Railway. Never put the resolved value in Git. Assign a public HTTPS domain to the app only.
+2. Railway supplies PORT and RAILWAY_PUBLIC_DOMAIN. The listener derives an HTTPS origin only for a generated subdomain of up.railway.app. For a custom domain supply APP_ORIGIN explicitly, with no trailing slash. Origin validation and secure cookies remain enabled.
+3. The pre-deploy command in railway.toml runs npm run prepare:db. It applies checksummed SQL migrations and upserts the checksum-verified organizer data. Failure blocks deployment. The runtime checks the schema and catalogue before listening on 0.0.0.0 and advertising /health.
+4. The image sets TWIGGY_ON_DEMAND=1. On startup overdue orders advance from stored timestamps. Tracking, cancellation and live SSE reads also advance them under the order lock. Between requests the hosted simulator avoids the two-second database poll. Idle pool connections expire after ten seconds. The local default keeps the periodic simulator.
+5. Keep GENIE_MODE=local until the no-billing provider project and its model quota are verified. Confirm cold HTTPS MCP access after both services idle, restart persistence, incognito signup and order consent before publishing a live URL. Verify usage periodically. Free compute stops if the monthly allowance runs out.
+Local release rehearsal, December 24. Two 512 MiB containers on a private Docker network ran the pre-deploy command twice. PostgreSQL retained five migrations, 120 restaurants and 3,000 dishes. The compiled UI, token issuance and a chat preview worked. After restarting both services the same test token retrieved the cart. Fourteen seconds later PostgreSQL had no other active or idle connections. This does not establish hosted latency, billing or availability.

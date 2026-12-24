@@ -1,12 +1,21 @@
 import type { Pool } from 'pg'
 
+// The public hostname comes from Railway, never from a client Host header.
+export function publicOrigin(env: NodeJS.ProcessEnv) {
+  if (env.APP_ORIGIN) return env.APP_ORIGIN
+  const domain=env.RAILWAY_PUBLIC_DOMAIN
+  if (domain && /^[a-z0-9-]+\.up\.railway\.app$/.test(domain)) return 'https://'+domain
+  return undefined
+}
+
 export function listener(env: NodeJS.ProcessEnv) {
   const production = env.NODE_ENV === 'production'
   const port = Number(env.PORT ?? 3100)
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT')
   if (production) {
-    const origin = new URL(env.APP_ORIGIN ?? '')
-    if (origin.protocol !== 'https:' || origin.origin !== env.APP_ORIGIN) {
+    const configured = publicOrigin(env)
+    const origin = new URL(configured ?? '')
+    if (origin.protocol !== 'https:' || origin.origin !== configured) {
       throw new Error('APP_ORIGIN must be a canonical HTTPS origin')
     }
   }
