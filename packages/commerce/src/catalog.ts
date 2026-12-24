@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg'
+import { connectWithRetry } from './connect.js'
 import { z } from 'zod'
 import { evalProfile } from '../../contracts/src/index.js'
 
@@ -64,7 +65,7 @@ export function blocked(p:Customer,d:Dish, rules:Limits) {
 }
 
 export async function owned<T>(pool:Pool,id:string,work:(db:PoolClient,p:Customer)=>Promise<T>) {
-  const db = await pool.connect()
+  const db = await connectWithRetry(() => pool.connect())
   try {
     await db.query('BEGIN')
     const {rows} = await db.query<Customer>('SELECT * FROM profiles WHERE user_id=$1 FOR UPDATE',[id])

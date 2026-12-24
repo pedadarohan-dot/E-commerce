@@ -10,6 +10,7 @@ import { commerce } from './commerce.js'
 import { mcp } from './mcp.js'
 import { chat } from './chat.js'
 import { groups } from './groups.js'
+import { readWithRetry, transientDatabaseError } from '../../../packages/commerce/src/connect.js'
 
 const projection = 'user_id AS id, city, address, latitude, longitude, diet, allergens, budget_paise::float8 / 100 AS budget, revision'
 const cookieOptions = {
@@ -53,7 +54,7 @@ export function createApp(pool: Pool) {
     const parsed = login.safeParse(req.body)
     if (!parsed.success) return res.sendStatus(401)
     const {email,password} = parsed.data
-    const {rows} = await pool.query('SELECT id,password_hash FROM users WHERE email=$1', [email])
+    const {rows} = await readWithRetry(() => pool.query('SELECT id,password_hash FROM users WHERE email=$1', [email]))
     if (!rows[0] || !await argon2.verify(rows[0].password_hash, password)) return res.sendStatus(401)
     const token = await issue(pool, rows[0].id, false)
     res.cookie(cookieName, token, {...cookieOptions, maxAge:sessionSeconds * 1000}).sendStatus(200)
@@ -67,7 +68,7 @@ export function createApp(pool: Pool) {
   app.get('/api/profile', async (req,res) => {
     const actor = await authenticate(pool, req)
     if (!actor) return res.sendStatus(401)
-    const {rows} = await pool.query('SELECT '+projection+' FROM profiles WHERE user_id=$1',[actor.id])
+    const {rows} = await readWithRetry(() => pool.query('SELECT '+projection+' FROM profiles WHERE user_id=$1',[actor.id]))
     res.json(rows[0])
   })
   app.patch('/api/profile', async (req,res) => {
@@ -88,6 +89,8 @@ export function createApp(pool: Pool) {
   app.use('/api',groups(pool))
   app.use('/api',commerce(pool))
   const errors: express.ErrorRequestHandler = (error, _req, res, _next) => {
+    if (res.headersSent) return _next(error)
+    if (transientDatabaseError(error)) return res.status(503).json({message:'Database temporarily unavailable. Check your basket before retrying.'})
     res.sendStatus([400,413,415].includes(error.status) ? error.status : 500)
   }
   app.use(errors)

@@ -1,19 +1,29 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 
-const transientCodes = new Set(['ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'EAI_AGAIN', '57P03'])
-function transient(error: unknown): boolean {
-  if (error instanceof AggregateError) return error.errors.length > 0 && error.errors.every(transient)
+const transientCodes = new Set(['ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'EAI_AGAIN', 'ENETUNREACH', 'EPIPE', '57P01', '57P02', '57P03', '08000', '08001', '08003', '08006'])
+export function transientDatabaseError(error: unknown): boolean {
+  if (error instanceof AggregateError) return error.errors.length > 0 && error.errors.every(transientDatabaseError)
   if (!(error instanceof Error)) return false
   const code = (error as NodeJS.ErrnoException).code
-  return transientCodes.has(code ?? '') || /^(connection terminated due to connection timeout|connection terminated unexpectedly|timeout exceeded when trying to connect)$/i.test(error.message)
+  return transientCodes.has(code ?? '') || /^(connection terminated due to connection timeout|connection terminated unexpectedly|connection terminated|timeout exceeded when trying to connect)$/i.test(error.message)
 }
 
-// Only call around connection acquisition, before any transaction or query.
-export async function connectWithRetry<T>(connect: () => Promise<T>, wait = sleep): Promise<T> {
+const backoff = [500, 1500, 3000]
+async function retryTransient<T>(operation: () => Promise<T>, wait = sleep): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    try { return await connect() } catch (error) {
-      if (attempt >= 2 || !transient(error)) throw error
-      await wait(500 * (attempt + 1))
+    try { return await operation() } catch (error) {
+      if (attempt >= backoff.length || !transientDatabaseError(error)) throw error
+      await wait(backoff[attempt])
     }
   }
+}
+
+// Only acquire connections before BEGIN; never retry a transaction.
+export function connectWithRetry<T>(connect: () => Promise<T>, wait = sleep): Promise<T> {
+  return retryTransient(connect, wait)
+}
+
+// Use only for a standalone, side-effect-free read. Never wrap a write or order.
+export function readWithRetry<T>(read: () => Promise<T>, wait = sleep): Promise<T> {
+  return retryTransient(read, wait)
 }

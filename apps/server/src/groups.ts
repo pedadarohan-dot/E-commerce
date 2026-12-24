@@ -1,3 +1,4 @@
+import { connectWithRetry } from '../../../packages/commerce/src/connect.js'
 import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { createHash,randomBytes } from 'node:crypto'
@@ -20,7 +21,7 @@ function rulesFor(lines:Line[],previous:Limits={}):Limits{
   return {...previous,diet:strictest,allergens:[...new Set([...previous.allergens??[],...lines.flatMap(l=>l.allergens)])].sort()}
 }
 async function transaction<T>(pool:Pool,work:(db:PoolClient)=>Promise<T>){
-  const db=await pool.connect()
+  const db=await connectWithRetry(() => pool.connect())
   try{await db.query('BEGIN');const result=await work(db);await db.query('COMMIT');return result}
   catch(error){await db.query('ROLLBACK');throw error}
   finally{db.release()}

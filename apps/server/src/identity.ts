@@ -1,4 +1,4 @@
-import { connectWithRetry } from '../../../packages/commerce/src/connect.js'
+import { connectWithRetry, readWithRetry } from '../../../packages/commerce/src/connect.js'
 import { createHash, randomBytes } from 'node:crypto'
 import type { Pool, PoolClient } from 'pg'
 import type { Request } from 'express'
@@ -48,8 +48,8 @@ export async function authenticate(pool: Pool, req: Request) {
     : parseCookie(req.headers.cookie ?? '')[cookieName]
   if (!raw || !/^[\w-]{43}$/.test(raw)) return
   const key = digest(raw)
-  const { rows } = await pool.query<{user_id:string}>(`SELECT user_id FROM credentials
-    WHERE digest=$1 AND kind=$2 AND expires_at>now()`, [key, header ? 'bearer' : 'session'])
+  const { rows } = await readWithRetry(() => pool.query<{user_id:string}>(`SELECT user_id FROM credentials
+    WHERE digest=$1 AND kind=$2 AND expires_at>now()`, [key, header ? 'bearer' : 'session']))
   if (rows[0]) return { id: rows[0].user_id, key }
 }
 
