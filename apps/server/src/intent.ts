@@ -1,3 +1,5 @@
+import { normalizeHinglish } from './hinglish.js'
+
 export type Intent={action:'search'|'set'|'swap'|'remove'|'track'|'cancel'|'clarify'|'view',query?:string,cuisine?:string,restaurant?:string,dish_id?:string,quantity?:number,diet?:'veg'|'jain'|'eggetarian'|'nonveg',allergens?:string[],under?:number,max_total?:number,max_eta?:number,min_spice?:number,max_spice?:number,lessSpicy?:boolean,target?:string}
 
 const numberWords:Record<string,number>={one:1,a:1,an:1,two:2,to:2,too:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,half:0.5,dozen:12}
@@ -10,7 +12,7 @@ function numberFrom(value:string|undefined):number|undefined{
 function cleanQuery(s:string):string{return s.toLowerCase().replace(/\b(?:please|me|some|something|anything|a|an|the|for|my|order|add|get|find|show|search|want|would|like|i|am|can|you|could|bring|food|dish|dishes|restaurant|restaurants|under|below|less|than|within|arrives?|in|minutes?|mins?|rupees?|rs\.?|₹|budget|with|without|no|free|spicy|mild|light|jain|vegetarian|veg|non.?veg|eggetarian|peanuts?|dairy|shellfish|gluten|soy|soya|tree nuts?|nuts?|sesame|eggs?|it|that|dinner|lunch|breakfast)\b/g,' ').replace(/\b\d+(?:\.\d+)?\b/g,' ').replace(/\s+(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/g,' ').replace(/[^a-z\s-]/g,' ').replace(/\s+/g,' ').trim()}
 
 export function parseIntent(text:string):Intent{
-  const normalized=text.toLowerCase().replace(/\b(allergic to|allergy to|avoid)\s+/g,'without ')
+  const normalized=normalizeHinglish(text).replace(/\b(allergic to|allergy to|avoid)\s+/g,'without ')
     .replace(/\b(peanuts?|eggs?|gluten|dairy|soy|shellfish|tree nuts?)\s*(?:,|and|or)\s*(?=peanuts?|eggs?|gluten|dairy|soy|shellfish|tree nuts?)/g,'$1 without ')
     .replace(/\b(gluten|dairy|peanut|egg|soy|shellfish|tree nut)[ -]free\b/g,'without $1')
     .replace(/under (\d+) (minutes?|mins?)\b/g,'within $1 $2')

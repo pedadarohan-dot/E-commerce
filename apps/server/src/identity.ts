@@ -54,6 +54,7 @@ export async function authenticate(pool: Pool, req: Request) {
 }
 
 export async function cleanup(pool: Pool) {
+  await pool.query('DELETE FROM group_orders WHERE expires_at <= now()')
   await pool.query('DELETE FROM credentials WHERE expires_at <= now()')
   await pool.query('DELETE FROM users WHERE demo_expires_at <= now()')
 }

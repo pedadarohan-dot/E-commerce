@@ -9,6 +9,7 @@ import { health } from './health.js'
 import { commerce } from './commerce.js'
 import { mcp } from './mcp.js'
 import { chat } from './chat.js'
+import { groups } from './groups.js'
 
 const projection = 'user_id AS id, city, address, latitude, longitude, diet, allergens, budget_paise::float8 / 100 AS budget, revision'
 const cookieOptions = {
@@ -84,6 +85,7 @@ export function createApp(pool: Pool) {
     res.json(rows[0])
   })
   app.post('/api/chat',chat(pool))
+  app.use('/api',groups(pool))
   app.use('/api',commerce(pool))
   const errors: express.ErrorRequestHandler = (error, _req, res, _next) => {
     res.sendStatus([400,413,415].includes(error.status) ? error.status : 500)

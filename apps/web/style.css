@@ -141,3 +141,24 @@ small,.action{display:block;font-size:.88rem;color:#605548;margin-top:4px}
 @media(prefers-reduced-motion:reduce){
   select::picker(select),select::picker-icon{transition:none!important}
 }
+
+.voice-controls{margin-top:10px;display:grid;gap:4px;color:#6a4b39}
+.voice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.voice-actions button{min-height:44px;display:inline-flex;gap:6px;align-items:center}
+.voice-actions select{min-height:44px;max-width:100%;border:var(--rule);border-radius:24px;padding:6px 10px;background:#fffaf3;color:#4a2c20;font:inherit;font-size:.86rem}
+.voice-controls small{font-size:.75rem;line-height:1.4}
+
+.group-panel{border:var(--rule);border-radius:24px;background:#fffaf3ef;box-shadow:0 7px 18px #71350c0b;color:#402719}
+.group-heading{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;padding:15px;min-height:54px}
+.group-heading span:first-child{display:grid;gap:3px}.group-heading small,.group-panel small{display:block;font-size:.78rem;color:#6e5141;line-height:1.4}
+.group-content,.group-content form,.group-guest-card{display:grid;gap:12px;padding:15px}
+.group-panel label{display:grid;gap:5px;font-size:.87rem;font-weight:650;min-width:0}
+.group-panel input:not([type=checkbox]),.group-panel select{border:var(--rule);background:#fffdf8;border-radius:12px;min-height:44px;padding:7px 10px;width:100%;color:inherit;font:inherit}
+.group-panel button{min-height:44px}.group-row{display:flex;flex-wrap:wrap;gap:8px}
+.group-panel ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.group-panel li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;border-bottom:var(--rule);padding:9px 0}
+.group-guest{display:block;max-width:620px;margin:30px auto}.group-guest-card{padding:clamp(16px,5vw,34px)}
+.group-guest h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.1}
+.group-panel fieldset{border:var(--rule);border-radius:12px;padding:12px;display:flex;flex-wrap:wrap;gap:12px}
+.group-panel .group-check{display:flex;align-items:center;gap:5px;min-height:44px;font-weight:500}
+.group-menu li>span{min-width:0}.group-menu li small{margin-top:3px}

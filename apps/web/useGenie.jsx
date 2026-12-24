@@ -262,6 +262,7 @@ export function useGenie() {
     } finally { setBusy(false) }
     orderStream.current?.abort()
     sessionStorage.removeItem('twiggy-demo-token')
+    for(const key of Object.keys(sessionStorage))if(key.startsWith('twiggy-group:'))sessionStorage.removeItem(key)
     orderRef.current = null
     setError(''); setAccountMode('signup'); setFiltersState({ cuisine: '', diet: '', max_eta: '', max_price: '' })
     setProfile(null); setCart(emptyCart); setMessages([]); setTrace([]); setOptions([]); setPreview(null); setApproval(null); setOrder(null)

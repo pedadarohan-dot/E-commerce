@@ -26,7 +26,7 @@ export function listener(env: NodeJS.ProcessEnv) {
 export async function checkDatabase(pool:Pool) {
   const {rows} = await pool.query(`SELECT
     (SELECT count(*) FROM migrations WHERE name IN
-      ('001_identity.sql','002_catalog.sql','003_location.sql','004_carts.sql','005_checkout.sql')) = 5
+      ('001_identity.sql','002_catalog.sql','003_location.sql','004_carts.sql','005_checkout.sql','006_groups.sql')) = 6
     AND (SELECT count(*) FROM restaurants) = 120
     AND (SELECT count(*) FROM dishes) = 3000
     AND (SELECT count(DISTINCT city) FROM restaurants) = 6

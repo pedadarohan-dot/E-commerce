@@ -33,3 +33,13 @@ describe('parseIntent',()=>{
     expect(parseIntent('do you have food?')).toEqual({action:'clarify'})
   })
 })
+
+describe('Hinglish safe mapping',()=>{
+  it('normalizes a mixed-language request, preserving constraints',()=>{
+    expect(parseIntent('Mujhe spicy dosa chahiye 300 rupaye se kam, 30 min mein, moongfali nahi, veg hoon')).toMatchObject({action:'search',query:'dosa',diet:'veg',allergens:['peanut'],under:300,max_eta:30,min_spice:4})
+    expect(parseIntent('mujhe dosa chahiye bina peanut aur doodh')).toMatchObject({action:'search',allergens:['peanut','dairy']})
+    expect(parseIntent('\u092e\u0941\u091d\u0947 \u0921\u094b\u0938\u093e \u091a\u093e\u0939\u093f\u090f \u0969\u0966\u0966 \u0930\u0941\u092a\u092f\u0947 \u0938\u0947 \u0915\u092e')).toMatchObject({action:'search',query:'dosa',under:300})
+    expect(parseIntent('do kar do')).toEqual({action:'set',quantity:2})
+    expect(parseIntent('Mujhe Jain khana chahiye bina doodh 400 ke andar')).toMatchObject({action:'search',diet:'jain',allergens:['dairy'],under:400})
+  })
+})

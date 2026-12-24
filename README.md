@@ -50,6 +50,27 @@ To reproduce on an authorized unbilled provider deployment, set `TWIGGY_ORIGIN` 
 
 AI usage log, Dec 24. Codex integrated the MCP client, consent controls, streaming agent, evaluation checks and browser tests. Three gpt-6-luna workers contributed frontend, parser and runner drafts. The lead tested and revised all three. Bonus work and submission remain separate.
 
+## Day 5 bonuses - December 25, 2026
+
+The same eight MCP tools and core checkout contract are unchanged. These are optional extensions of the existing web experience.
+
+| Bonus | How to try |
+| --- | --- |
+| Hinglish | Mujhe spicy dosa chahiye 300 rupaye se kam, 30 min mein, moongfali nahi, veg hoon; "do kar do" changes quantity; an exact "haan" is valid only for the current preview. |
+| Voice (in and out) | Tap Speak; review the editable transcript and press Ask. Read reply plays the latest message on demand. |
+| Group ordering | Sign in or start a demo, open Order together, select an open restaurant and a shared budget, and copy the expiring invite. Open it in another browser to add items with dietary exclusions. Refresh/import on the host, then explicitly review and confirm. |
+| Time/weather suggestions | Try Suggest something for now or Suggest something for the current weather, optionally with a budget. The agent ranks only eligible catalogue dishes. |
+
+The bounded Hinglish mapping handles the demonstrated Romanized phrases and a limited Devanagari vocabulary. It is not unrestricted language translation. Unresolved exclusions ask for clarification. Browser speech is optional and may use your browser's recognition service; no audio is stored by Twiggy Genie and no paid speech API is used. Recognition depends on browser, network, locale and microphone permission; typing always works. Speech events are tested with a simulated recognizer, not a claim of accuracy on every microphone. The user must deliberately submit the transcript; voice does not automatically send or confirm anything.
+
+Group links expire in 12 hours, are stored as digests, and are scoped to the shared basket. Guests cannot place orders or inspect the host's private profile, cart, or order history. Different contributors may specify their own rules, but we intentionally apply the strictest diet and union of exclusions to every line: this is more conservative than separate dietary meals, and it may refuse otherwise safe mixed orders. Group import is atomic into an empty personal cart, closes the invitation, and leaves the standard preview/confirmation and high-value challenge unchanged. The host and guest use the same eligible catalogue. No payment or delivery is real.
+
+Time suggestions use time of day in IST; weather requests use only the public city-centre coordinate and current model data from [Open-Meteo](https://open-meteo.com/), free non-commercial API, cached for 15 minutes. A 2.5-second timeout or unavailable forecast falls back transparently to the meal period. The service never sends the address, exact location, profile or credentials to the weather provider. A recommendation never bypasses diet, allergens, budget, availability or explicit checkout.
+
+**Day 5 verification.** The original 40 organizer intents were rerun against the local deterministic agent: [34/40, zero measured violations, 3.975 mean tool calls, 298 ms mean / 530 ms p95](evals/results.day5.local.json). The same six catalogue limitations remain; the original 32/40 Gemini run above is not overwritten. The separate bonus tests cover Hinglish, unknown exclusions, exact fresh consent, time/weather caching and fallback, group isolation, dietary rules, budget, idempotent additions, invite closure and import without ordering. Use `npm test` and `npm run test:bonus-browser` for the checks; the latter uses independent host/guest browser sessions and simulated speech events. The browser suite also exercises nine device layouts. A manually initiated synthetic weather request obtained a city-centre forecast and a valid preview without placement. These are finite tests, not a universal safety claim.
+
+To write a separate local report while preserving earlier scores, set `TWIGGY_EVAL_OUT=evals/results.day5.local.json` when running the evaluator in local mode against a healthy disposable instance. For Day 5, Rohan directed the Dot assistant to implement the bonuses without another Codex run; the Dot wrote and reviewed the code, ran the regression and browser checks, and documented the limitations. Rohan chooses the project direction and is responsible for explaining the AI-assisted implementation and personally submitting it.
+
 ## Local setup
 
 Use Node 24.22.1 for the pinned Inspector, npm and Docker. From the repository root in PowerShell, create the disposable local database once. If already created, use `docker start twiggy-day1-db` instead.

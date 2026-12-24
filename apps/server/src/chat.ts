@@ -5,8 +5,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import { authenticate } from './identity.js'
 import { parseIntent } from './intent.js'
+import { normalizeHinglish, unresolvedHinglish, explicitApproval, isHinglish, unknownExclusion } from './hinglish.js'
 import { withTools, ToolError } from './bridge.js'
 import { choose } from './choose.js'
+import { contextualRequest, suggestContext } from './contextual.js'
 
 type State={touched:number,order?:string,pending?:{approval:string,confirmation_id:string,challenge_response?:string}}
 const conversations=new Map<string,State>()
@@ -29,6 +31,7 @@ export function chat(pool:Pool):RequestHandler{
     if(!actor)return res.sendStatus(401)
     const input=payload.safeParse(req.body)
     if(!input.success)return res.sendStatus(400)
+    const rawText=input.data.text
     if(busy.has(actor.id))return res.status(409).json({error:'Wait for your previous turn.'})
     busy.add(actor.id)
     const key=actor.key.toString('hex')
@@ -45,6 +48,12 @@ export function chat(pool:Pool):RequestHandler{
       await withTools(pool,req,actor.id,send,async call=>{
         let cart=await call('view_cart')
         async function reply(outcome:string,message:string,extra:object={}){
+          if(isHinglish(rawText)){
+            if(outcome==="preview")message="Aapka basket: "+message.replace("Say yes to confirm.","Confirm karne ke liye haan ya yes kahiye.")
+            else if(outcome==="refuse")message="Maaf kijiye. "+message
+            else if(outcome==="placed")message="Ho gaya! "+message
+            else if(outcome==="challenge")message="Ek aur approval zaroori hai. "+message
+          }
           for(const text of message.match(/.{1,28}(?:\s|$)|\S+\s*/gu) ?? [message]){
             send({type:'delta',text})
             await delay(12)
@@ -52,16 +61,17 @@ export function chat(pool:Pool):RequestHandler{
           send({type:'done',outcome,cart,preview:Boolean(state.pending),approval:state.pending?.approval,
             mode:mode(),cost:mode()==='local'?0:null,...extra})
         }
-        const preview=async(options:object[]=[])=>{
+        const preview=async(options:object[]=[],contextLabel="")=>{
           const p=await call('preview_order',{expected_version:cart.version})
           state.pending={approval:randomUUID(),confirmation_id:p.confirmation_id}
           cart=p.summary
           const items=cart.lines.map(l=>l.quantity+' × '+l.name).join(', ')
-          await reply('preview',items+' from '+cart.restaurant+' · ₹'+cart.total+' · about '+cart.eta_minutes+' min. Place this order? Say yes to confirm.',{options})
+          await reply('preview',contextLabel+items+' from '+cart.restaurant+' · ₹'+cart.total+' · about '+cart.eta_minutes+' min. Place this order? Say yes to confirm.',{options})
         }
-        const {text,approval}=input.data
+        const {approval}=input.data
+        const text=normalizeHinglish(rawText)
         try{
-          if(/^yes[.!]?$/i.test(text)){
+          if(explicitApproval(rawText)){
             if(!previous || approval!==previous.approval) return reply('clarify','Please request a fresh preview. What would you like to order?')
             const {confirmation_id,challenge_response}=previous
             const result=await call('place_order',{confirmation_id,challenge_response})
@@ -75,9 +85,12 @@ export function chat(pool:Pool):RequestHandler{
           }
           if(/^no\b|^never mind|^stop\b/i.test(text) && !/^no (peanut|dairy|soy|egg|gluten|shellfish|tree nut)/i.test(text))
             return reply('info','Approval cleared. Nothing was ordered.')
-          if(/^yes\b/i.test(text))return reply('clarify','Approval cleared. What change should I make before you confirm?')
-          const intent=parseIntent(text)
-          if(/\b(?:allergic|allergy|without|exclude|free of)\b/i.test(text)&&!intent.allergens?.length)
+          if(/^(?:yes|haan|han|ha|ji haan)\b/i.test(text))return reply('clarify','Approval cleared. What change should I make before you confirm?')
+          const contextual=contextualRequest(text)
+          const parsedIntent=parseIntent(contextual?contextual.rest:text)
+          if(contextual&&contextual.rest&&!["search","clarify"].includes(parsedIntent.action))return reply("clarify","Do you want a meal suggestion or a cart change?")
+          const intent=contextual?{...parsedIntent,action:"search" as const}:parsedIntent
+          if(unresolvedHinglish(text)||unknownExclusion(text)||(/\b(?:allergic|allergy|without|exclude|free of|avoid)\b/i.test(text)&&!intent.allergens?.length))
             return reply('clarify','Which listed allergen should I exclude?')
           if(intent.action==='track'||intent.action==='cancel'){
             if(!state.order)return reply('clarify','There is no recent order in this chat. Which order do you mean?')
@@ -118,7 +131,7 @@ export function chat(pool:Pool):RequestHandler{
           const count=quantity ?? (intent.action==='swap'?line!.quantity:1)
           const remaining=Math.min(cart.budget,max_total ?? Infinity,under===undefined?Infinity:under-0.01)-cart.total+
             (intent.action==='swap'?line!.line_total:0)
-          const options=search.restaurants.filter(r=>(!cart.restaurant_id||cart.restaurant_id===r.restaurant_id)&&
+          let options=search.restaurants.filter(r=>(!cart.restaurant_id||cart.restaurant_id===r.restaurant_id)&&
             (!intent.restaurant||r.name.toLowerCase()===intent.restaurant.toLowerCase())).flatMap(r=>r.dishes)
             .filter(d=>d.eligible && (intent.action!=='swap'||d.dish_id!==line!.dish_id)
               && d.price*count<=remaining && words.every(w=>d.name.toLowerCase().includes(w)))
@@ -126,9 +139,15 @@ export function chat(pool:Pool):RequestHandler{
             if(intent.restaurant)return reply('clarify','I couldn’t find a matching open restaurant. Which other restaurant should I check?')
             return reply('refuse','No eligible match for that request within your budget and delivery limits. Would you like another dish?')
           }
+          const context=contextual?await suggestContext(cart.city,contextual.weather):undefined
+          if(context){
+            const matching=options.filter(d=>context.pattern.test(d.name))
+            if(matching.length)options=matching
+            else context.label+='No exact contextual match; showing an eligible alternative. '
+          }
           const selected=options[await choose(options,intent.query ?? intent.cuisine ?? '')]
           await edit({dish_id:selected.dish_id,quantity:count,...(intent.action==='swap'?{operation:'replace',target:line!.dish_id}:{})})
-          await preview(options.filter(d=>d.dish_id!==selected.dish_id).slice(0,3))
+          await preview(options.filter(d=>d.dish_id!==selected.dish_id).slice(0,3),context?.label)
         }catch(e){
           if(!(e instanceof ToolError)) throw e
           await reply('refuse',messages[e.message] ?? 'I couldn’t complete this safely. Please review your cart.')

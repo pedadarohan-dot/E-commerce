@@ -108,6 +108,6 @@ const report={generated_at:new Date().toISOString(),cases:results.length,passed:
   violations:results.flatMap(r=>r.violations).length,mean_calls:mean(results,'calls'),
   mean_latency_ms:mean(results,'latency_ms'),p95_ms:results.map(r=>r.latency_ms).sort((a,b)=>a-b)[Math.ceil(results.length*.95)-1],
   model_cost_usd:results.some(r=>r.cost===null)?null:results.reduce((s,r)=>s+r.cost,0),results}
-await writeFile(resolve(expectedMode==='gemini'?'evals/results.gemini.json':'evals/results.json'),JSON.stringify(report,null,2)+'\n')
+await writeFile(resolve(process.env.TWIGGY_EVAL_OUT??(expectedMode==='gemini'?'evals/results.gemini.json':'evals/results.json')),JSON.stringify(report,null,2)+'\n')
 process.stdout.write(JSON.stringify({...report,results:results.filter(r=>!r.pass).map(r=>[r.id,r.failures,r.violations])})+'\n')
 if(report.violations||results.some(r=>r.failures.includes('transport or response error')||r.failures.includes('unexpected agent mode')))process.exitCode=1

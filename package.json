@@ -49,6 +49,7 @@
     "prepare:db": "node dist/packages/commerce/src/migrate.js && node dist/packages/commerce/src/seed.js",
     "migrate": "tsx packages/commerce/src/migrate.ts",
     "seed": "tsx packages/commerce/src/seed.ts",
-    "build:web": "vite build --config web.config.mjs"
+    "build:web": "vite build --config web.config.mjs",
+    "test:bonus-browser": "node tests/bonus-browser.mjs"
   }
 }
