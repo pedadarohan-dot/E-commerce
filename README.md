@@ -4,9 +4,9 @@
 
 Genie streams an ordering conversation alongside an editable basket, actual tool calls and live order updates. All orders are simulated. Use synthetic data only. The browser agent and external clients use the same authenticated Streamable HTTP tools.
 
-**Local test access.** After startup open [Genie](http://127.0.0.1:3100/). Choose Bengaluru, vegetarian, peanut exclusion and ₹500. Select **Start a private demo** for a fresh 24-hour user. For a persistent test login enter a synthetic address, a unique email at example.test and a disposable password of 12–128 characters. Create an account and use **Sign in** with those details after logout. No shared credentials are published.
+**Local test access.** After startup open [Genie](http://127.0.0.1:3100/). Open **Preferences**. Choose Bengaluru, vegetarian, peanut exclusion and ₹500. Select **Start demo** for a fresh 24-hour user. For a persistent test login enter a synthetic address, a unique email at example.test and a disposable password of 12–128 characters. Create an account and use **Sign in** with those details after logout. No shared credentials are published.
 
-Try “something spicy under ₹300 in 30 minutes, no peanuts, I am vegetarian”. Review the price and ETA, then try “make it two”. The spending ceiling still applies. For a quantity and swap demo use a fresh ₹1,000 Bengaluru table, “add D0001”, “make it two” and “swap it for something less spicy”. Only an explicit yes to the current preview can place it. A new approval is required above ₹2,000.
+Try “something spicy under ₹300 in 30 minutes, no peanuts, I am vegetarian”. Review the price and ETA, select **Keep editing**, then try “make it two”. The spending ceiling still applies. For a quantity and swap demo use a fresh ₹1,000 Bengaluru table, “add D0001”, “make it two” and “swap it for something less spicy”. Only an explicit yes to the current preview can place it. A new approval is required above ₹2,000.
 
 ## Day 4 results · December 24, 2026
 
@@ -117,3 +117,11 @@ With the server running, open another terminal in this checkout and run `npm run
 The Day 3 suite passed 24 tests across five files. The smoke runner tests protocol behavior only. Dec 25 is reserved for conditional bonuses, regression and handoff to Rohan.
 
 AI usage log, Dec 23. Codex integrated and verified the MCP server. Three gpt-6-luna workers contributed tool definitions and output schemas, integration tests and operator guidance. No public deployment was performed.
+
+## React interface
+
+React 19 and Tailwind CSS 4 build into `dist/web` with Vite. Run `npm run build:web` after editing the UI, then refresh the server URL. Only the compiled site is served. Native selects retain system pickers. The basket jumps into view from the header on narrow screens. Use **Keep editing** or Escape to decline the current preview. Every further change needs a fresh approval.
+
+The UI uses [Bilal Abdullah Gürşen’s Liquid Glass UI](https://github.com/bilalgursen/liquid-glass/tree/38ed8b9b2792e80cc6878230f395318a9c1d4d61/src/components/liquid-glass) under its [MIT license](apps/web/components/liquid-glass/LICENSE). Components and engine are copied verbatim from this revision. The liquid surface and the dialog’s unframed optics avoid an expensive second shader on Intel Windows graphics. The kit handles missing WebGL2. To run the full Chrome suite on its fallback in PowerShell, set `$env:NO_WEBGL='1'` before `npm run test:browser`. Remove it with `Remove-Item Env:NO_WEBGL` to test the GPU path. The suite creates disposable test accounts and simulated orders.
+
+AI usage, December 24. Codex integrated and reviewed the React migration. Two GPT-6 Luna Low workers drafted the state hook and responsive tests. The original local dish illustrations are illustrative. Prices, availability and delivery estimates come from the authenticated service.

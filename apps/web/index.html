@@ -1,44 +1,4 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f5f0e7">
-    <title>Twiggy Genie — a little help with lunch</title>
-    <link rel="stylesheet" href="/style.css">
-    <script type="module" src="/app.js"></script>
-  </head>
-  <body>
-    <a class="skip-link" href="#conversation">Skip to your order</a>
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Twiggy Genie home"><span class="brand-mark" aria-hidden="true">t.</span><span>twiggy<span class="brand-light">genie</span></span></a>
-      <div class="top-actions"><span class="open-note"><i></i> Bengaluru kitchens open</span><button id="profile-open" class="text-button" type="button">Your table</button><button id="signout" class="text-button hidden" type="button">Sign out</button></div>
-    </header>
-    <main class="layout">
-      <section class="welcome" aria-labelledby="welcome-title">
-        <div class="eyebrow"><span>MADE FOR YOUR KIND OF HUNGER</span><span>VOL. 01 / BENGALURU</span></div>
-        <div class="welcome-body"><div><h1 id="welcome-title">Good food,<br><em>good feeling.</em></h1><p>Tell Genie what sounds good. She’ll find something that fits your table.</p></div>
-          <div class="still-life" role="img" aria-label="A hand-drawn plate of greens, tomato and lemon"><svg viewBox="0 0 280 230" aria-hidden="true"><ellipse cx="147" cy="128" rx="111" ry="80" fill="#eadfcd"/><ellipse cx="147" cy="120" rx="93" ry="65" fill="#fffaf0" stroke="#c3b39c" stroke-width="2"/><path d="M96 132c-7-34 23-55 48-38 13-27 55-13 48 15 26 10 13 42-12 41-11 22-39 16-45 0-19 14-41 7-39-18Z" fill="#72845d"/><path d="M108 116c8-12 19-12 25-2s2 19-10 20-20-7-15-18Zm60-15c11-6 22 0 19 12s-16 16-23 7-7-15 4-19Zm-19 31c9-7 20-2 19 8s-12 16-20 9-7-12 1-17Z" fill="#b94532"/><circle cx="210" cy="79" r="24" fill="#e7b74f"/><path d="M190 78q20-19 40 0-20 19-40 0Z" fill="#fff3c8"/><path d="M140 73q10-14 22-10" fill="none" stroke="#536744" stroke-width="3" stroke-linecap="round"/><path d="m59 54 12 4m-4-13 3 13m157 107 12 7" stroke="#c48248" stroke-width="2" stroke-linecap="round"/><path d="M54 176q25-10 38 1m111 17q20-14 34-7" fill="none" stroke="#b94532" stroke-width="2" stroke-linecap="round"/></svg><span class="scribble">from good<br>little kitchens ↗</span></div></div>
-        <div class="diet-strip"><span class="diet-label">AT YOUR PACE</span><span>Veg</span><b>·</b><span>Jain</span><b>·</b><span>Eggetarian</span><b>·</b><span>Non-veg</span></div>
-      </section>
-      <section class="order-area" aria-label="Order with Genie">
-        <section id="conversation" class="conversation" aria-labelledby="conversation-title">
-          <div class="section-heading"><div><span class="tiny-label">YOUR LITTLE FOOD GUIDE</span><h2 id="conversation-title">What are we in the mood for?</h2></div><span class="genie-status"><i></i> Here with you</span></div>
-          <div id="messages" class="messages" aria-live="polite" aria-relevant="additions text"></div>
-          <div id="trace" class="trace hidden" aria-live="polite"><span class="trace-dot"></span><span id="trace-text"></span></div>
-          <div id="options" class="options hidden" aria-label="Dish suggestions"></div>
-          <div id="preview" class="preview hidden"></div>
-          <form id="chat-form" class="chat-form"><label class="sr-only" for="chat-input">Message Genie</label><input id="chat-input" autocomplete="off" maxlength="600" placeholder="Try “something warm and vegetarian”" required><button aria-label="Send message" type="submit"><span aria-hidden="true">↗</span></button></form>
-          <p class="privacy-note"><span aria-hidden="true">◈</span> Genie checks your preferences before she suggests a dish.</p>
-        </section>
-        <aside class="basket" aria-labelledby="basket-title"><div class="basket-head"><div><span class="tiny-label">THE GOOD STUFF</span><h2 id="basket-title">Your basket <span id="basket-count" class="count">0</span></h2></div><span class="basket-spark" aria-hidden="true">✳</span></div>
-          <div id="cart-lines" class="cart-lines" aria-live="polite"><div class="basket-empty"><span class="empty-plate" aria-hidden="true">○</span><p>Your basket is taking a breath.</p><span>Ask Genie to find your first bite.</span></div></div>
-          <div id="order-status" class="order-status hidden" aria-live="polite"></div>
-          <div class="basket-foot"><div class="total-line"><span>Subtotal</span><strong id="cart-total">₹0</strong></div><span class="basket-caption">Delivery and final details are confirmed before ordering.</span></div>
-        </aside>
-      </section>
-      <footer class="page-footer"><span>GOOD FOOD, THOUGHTFULLY FOUND.</span><span>SIMULATED ORDERS · NO PAYMENT TAKEN</span></footer>
-    </main>
-    <dialog id="profile-dialog" class="profile-dialog"><form id="profile-form" method="dialog"><div class="dialog-heading"><div><span class="tiny-label">YOUR TABLE, YOUR RULES</span><h2>A few things to know.</h2></div><button id="profile-close" class="close-button" aria-label="Close profile" type="button">×</button></div><p>So every suggestion feels like it was made for you.</p><label>City<select name="city"><option>Bengaluru</option><option>Mumbai</option><option>Delhi</option><option>Hyderabad</option><option>Chennai</option><option>Pune</option></select></label><label>Diet<select name="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label><label>Allergies or exclusions<input name="allergens" placeholder="peanut, dairy (comma-separated)"><small>Genie will treat these as hard limits.</small></label><label>Comfortable budget (₹)<input name="budget" type="number" min="1" step="0.01" value="500" required></label><label>Delivery address<input name="address" placeholder="Your neighbourhood or address"></label><div id="auth-fields" class="auth-fields"><p>Save your profile with an account, or start a private demo table for this session.</p><label>Email<input name="email" type="email" autocomplete="email"></label><label>Password<input name="password" type="password" minlength="12" autocomplete="new-password"></label><button id="account-login" class="text-button" type="button">Already have a table? Sign in</button></div><p id="profile-error" class="form-error" role="alert"></p><div class="dialog-actions"><button id="demo-start" class="button-soft" type="button">Start a private demo</button><button id="account-submit" class="button-primary" type="submit">Create account</button></div></form></dialog>
-  </body>
-</html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#fff9f1"><title>Twiggy Genie · Food delivery</title></head>
+<body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>

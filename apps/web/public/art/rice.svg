@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" role="img" aria-label="Saffron herb biryani rice with fried onions and peppers">
+ <defs>
+  <radialGradient id="plate"><stop offset=".76" stop-color="#fffefa"/><stop offset=".89" stop-color="#f0ece3"/><stop offset=".96" stop-color="#fff"/><stop offset="1" stop-color="#d7d2c7"/></radialGradient>
+  <radialGradient id="riceBed" cx="45%" cy="35%"><stop stop-color="#fff4d0"/><stop offset=".62" stop-color="#efd39a"/><stop offset="1" stop-color="#c88b46"/></radialGradient>
+  <linearGradient id="grain" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff9de"/><stop offset=".5" stop-color="#eacb8a"/><stop offset="1" stop-color="#fff2c8"/></linearGradient>
+  <linearGradient id="saffron"><stop stop-color="#d58a2c"/><stop offset=".55" stop-color="#f5c55f"/><stop offset="1" stop-color="#fff0b8"/></linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+  <clipPath id="inside"><ellipse cx="150" cy="148" rx="90" ry="80"/></clipPath>
+ </defs>
+ <ellipse cx="150" cy="157" rx="129" ry="119" fill="#18251b" opacity=".23" filter="url(#shadow)"/>
+ <ellipse cx="150" cy="145" rx="112" ry="104" fill="url(#plate)"/>
+ <ellipse cx="150" cy="145" rx="96" ry="88" fill="#f8f5ec" stroke="#e6e0d4" stroke-width="1.2"/>
+ <ellipse cx="150" cy="148" rx="91" ry="81" fill="url(#riceBed)"/>
+ <g clip-path="url(#inside)">
+  <!-- overlapping individual long grains, lightly curved and varied -->
+  <g fill="url(#grain)" stroke="#c89a59" stroke-width=".55">
+   <ellipse cx="84" cy="103" rx="15" ry="3.7" transform="rotate(21 84 103)"/><ellipse cx="111" cy="96" rx="16" ry="3.6" transform="rotate(-18 111 96)"/><ellipse cx="143" cy="100" rx="15" ry="3.4" transform="rotate(13 143 100)"/><ellipse cx="175" cy="96" rx="17" ry="3.6" transform="rotate(-13 175 96)"/><ellipse cx="208" cy="105" rx="15" ry="3.5" transform="rotate(23 208 105)"/><ellipse cx="230" cy="121" rx="14" ry="3.7" transform="rotate(-31 230 121)"/>
+   <ellipse cx="76" cy="126" rx="15" ry="3.5" transform="rotate(-24 76 126)"/><ellipse cx="102" cy="120" rx="17" ry="3.8" transform="rotate(9 102 120)"/><ellipse cx="132" cy="119" rx="14" ry="3.6" transform="rotate(-29 132 119)"/><ellipse cx="162" cy="119" rx="17" ry="3.5" transform="rotate(18 162 119)"/><ellipse cx="191" cy="123" rx="16" ry="3.7" transform="rotate(-7 191 123)"/><ellipse cx="218" cy="139" rx="15" ry="3.5" transform="rotate(31 218 139)"/>
+   <ellipse cx="73" cy="151" rx="15" ry="3.7" transform="rotate(11 73 151)"/><ellipse cx="98" cy="145" rx="16" ry="3.6" transform="rotate(-16 98 145)"/><ellipse cx="126" cy="145" rx="17" ry="3.7" transform="rotate(21 126 145)"/><ellipse cx="157" cy="145" rx="16" ry="3.5" transform="rotate(-10 157 145)"/><ellipse cx="185" cy="149" rx="17" ry="3.7" transform="rotate(22 185 149)"/><ellipse cx="213" cy="158" rx="15" ry="3.5" transform="rotate(-18 213 158)"/>
+   <ellipse cx="80" cy="177" rx="16" ry="3.7" transform="rotate(-28 80 177)"/><ellipse cx="109" cy="172" rx="15" ry="3.6" transform="rotate(14 109 172)"/><ellipse cx="139" cy="173" rx="17" ry="3.8" transform="rotate(-19 139 173)"/><ellipse cx="169" cy="175" rx="15" ry="3.4" transform="rotate(11 169 175)"/><ellipse cx="197" cy="180" rx="16" ry="3.7" transform="rotate(-25 197 180)"/><ellipse cx="221" cy="185" rx="14" ry="3.6" transform="rotate(18 221 185)"/>
+   <ellipse cx="92" cy="200" rx="15" ry="3.6" transform="rotate(17 92 200)"/><ellipse cx="121" cy="198" rx="17" ry="3.8" transform="rotate(-9 121 198)"/><ellipse cx="151" cy="202" rx="15" ry="3.6" transform="rotate(24 151 202)"/><ellipse cx="180" cy="200" rx="16" ry="3.5" transform="rotate(-20 180 200)"/><ellipse cx="207" cy="202" rx="14" ry="3.7" transform="rotate(9 207 202)"/>
+  </g>
+  <!-- saffron stained grains and glistening oil -->
+  <g fill="url(#saffron)" opacity=".94"><ellipse cx="99" cy="109" rx="14" ry="3.2" transform="rotate(29 99 109)"/><ellipse cx="153" cy="108" rx="16" ry="3.1" transform="rotate(-18 153 108)"/><ellipse cx="198" cy="135" rx="15" ry="3.4" transform="rotate(20 198 135)"/><ellipse cx="111" cy="158" rx="15" ry="3.1" transform="rotate(-33 111 158)"/><ellipse cx="170" cy="164" rx="16" ry="3.2" transform="rotate(27 170 164)"/><ellipse cx="144" cy="187" rx="14" ry="3.1" transform="rotate(-12 144 187)"/></g>
+  <g fill="none" stroke="#fff8df" stroke-linecap="round" opacity=".72"><path d="M74 116q19-14 37-7" stroke-width="2"/><path d="M148 128q21-10 35-3" stroke-width="2.2"/><path d="M177 191q16-11 29-5" stroke-width="2"/><path d="M91 185q17-10 28-5" stroke-width="1.8"/></g>
+  <!-- caramelized onion curls -->
+  <g fill="none" stroke-linecap="round"><path d="M95 132c10-17 24-9 19 0-4 7-15 1-7-6" stroke="#8f3e20" stroke-width="5"/><path d="M158 108c12-11 22-4 17 4-4 7-14 3-9-4" stroke="#9d4920" stroke-width="4.5"/><path d="M180 160c12-13 23-7 17 2-4 7-15 1-8-5" stroke="#71391f" stroke-width="5"/><path d="M123 188c12-15 24-8 19 0-4 8-16 3-9-5" stroke="#9b4822" stroke-width="4.5"/><path d="M205 118c9-10 17-4 13 2-3 6-11 2-6-3" stroke="#bc6427" stroke-width="3.5"/></g>
+  <!-- mint, pepper and fried spice -->
+  <g fill="#3e793c" stroke="#285d34" stroke-width=".8"><path d="M133 128c-11-14-3-20 7-8 6-14 14-10 9 2 17-3 16 7 1 10 8 12 1 18-8 7-9 13-16 7-8-5-15 5-19-4-1-6Z"/><path d="M194 181c-8-11-2-15 6-6 5-10 10-7 5 2 12-2 11 5 1 7 6 9 0 13-6 5-6 10-11 5-6-4-10 4-13-3 0-4Z"/></g>
+  <g fill="#d74824"><path d="M84 160c8-8 17-8 19-2l-7 9-11 1Z"/><path d="M153 183c6-7 14-8 17-3l-5 9-10 1Z"/></g>
+  <g fill="#71502d"><circle cx="118" cy="110" r="2"/><circle cx="187" cy="140" r="2.2"/><circle cx="143" cy="160" r="1.7"/><circle cx="205" cy="168" r="1.8"/></g>
+ </g>
+ <path d="M69 147c8-48 44-78 83-78 42 0 74 30 81 71" fill="none" stroke="#fff" stroke-width="2" opacity=".32"/>
+</svg>

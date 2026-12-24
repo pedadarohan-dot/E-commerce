@@ -19,7 +19,7 @@ export function createApp(pool: Pool) {
   const app = express()
   app.use(helmet())
   app.get('/health', health)
-  app.use(express.static('apps/web'))
+  app.use(express.static('dist/web'))
   app.use('/mcp',mcp(pool))
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store')
