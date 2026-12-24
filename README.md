@@ -1,8 +1,37 @@
-# Twiggy Genie · Commerce API
+# Twiggy Genie · Conversational food ordering
 
-[Approved plan](PLAN.md) · [First passing Linux CI run](https://github.com/pedadarohan-dot/Twiggy-genie/actions/runs/50793352742) · December 21, 2026
+[Architecture](ARCHITECTURE.md) · [MCP setup](docs/MCP.md) · [Evaluation evidence](evals/results.json) · [Approved plan](PLAN.md)
 
-Day 3 exposes simulated ordering and tracking via REST and eight [Streamable HTTP MCP tools](docs/MCP.md). Use synthetic data only. No payment or fulfillment occurs. The browser agent and public hosting remain pending.
+Genie streams an ordering conversation alongside an editable basket, actual tool calls and live order updates. All orders are simulated. Use synthetic data only. The browser agent and external clients use the same authenticated Streamable HTTP tools.
+
+**Local test access.** After startup open [Genie](http://127.0.0.1:3100/). Choose Bengaluru, vegetarian, peanut exclusion and ₹500. Select **Start a private demo** for a fresh 24-hour user. For a persistent test login enter a synthetic address, a unique email at example.test and a disposable password of 12–128 characters. Create an account and use **Sign in** with those details after logout. No shared credentials are published.
+
+Try “something spicy under ₹300 in 30 minutes, no peanuts, I am vegetarian”. Review the price and ETA, then try “make it two”. The spending ceiling still applies. For a quantity and swap demo use a fresh ₹1,000 Bengaluru table, “add D0001”, “make it two” and “swap it for something less spicy”. Only an explicit yes to the current preview can place it. A new approval is required above ₹2,000.
+
+## Day 4 results · December 24, 2026
+
+The local run used the deterministic English parser, real authenticated MCP requests and PostgreSQL. It did not call Gemini. In a second terminal with the app running, use `npm run eval` for all 40 organizer rows and `npm run test:browser` for fresh desktop and mobile Chrome contexts. Chrome must be installed. The runner uses the organizer ZIP from TWIGGY_ZIP or the pinned download. It replaces evals/results.json and creates synthetic accounts and orders. Use only a disposable test environment.
+
+| Measure | Observed |
+| --- | --- |
+| Task success | 34/40 (85%) |
+| Mean success across 13 distinct prompt groups | 77.69% |
+| Measured constraint violations | 0 |
+| Mean MCP calls including confirmation turns | 3.975 |
+| Mean / p95 end-to-end local latency | 173.5 / 278 ms |
+| Model API cost | $0 total, $0 per case in local mode |
+
+Each case starts with a fresh profile and a ₹500 default if omitted. The evaluator examines the returned basket against the independent seed, applicable price, diet, allergy, availability, spice, timing and dish checks, watches for premature placement, and checks the stored receipt after a valid preview and synthetic yes. Latency includes user creation and verification. This is finite test coverage, not a guarantee about unseen requests.
+
+**Six failures remain in the denominator.** Case 5 cannot exercise high-spend checkout with the requested listing in Pune. Case 6 names a missing restaurant. Cases 15 and 29 lack open chicken biryani listings in Delhi and Pune. Cases 20 and 34 lack qualifying vegetarian, tree-nut-free Desserts listings in Mumbai and Hyderabad. Separate MCP tests exercise a real high-value basket and a synthetic injected description.
+
+**Failure and fix.** An initial run scored 18/40 and missed the spice floor in the first request. A plain “spicy” now requests level 4 or higher. The parser also handles “for two”, cuisine names and dietary phrasing. A separate swap regression treated “it” as a dish name. The agent now resolves a single cart line and tests that the replacement is strictly milder with the same quantity.
+
+**Verification boundary.** Local Chrome checks cover 1366px demo ordering and 390px signup, logout, login, keyboard confirmation and a live ACCEPTED event. No public URL is verified. Railway deployment requires authorized recurring Free access, verified capacity for the app and persistent PostgreSQL through January 31, 2027, and a canonical HTTPS origin. Trial credits are insufficient authorization. Migrate and seed before serving. Remote Inspector after idle, hosted restart persistence and a public incognito run are outstanding.
+
+Local mode needs no provider. Optional Gemini ranking requires an approved free-only key, verified available model and explicit environment flags from .env.example. The flag attests to external verification and does not itself check billing. The optional path streams a constrained selection from Gemini, while dialogue and tool execution stay in code. No live Gemini stream or quota was verified. A provider error stops selection without switching providers.
+
+AI usage log, Dec 24. Codex integrated the MCP client, consent controls, streaming agent, evaluation checks and browser tests. Three gpt-6-luna workers contributed frontend, parser and runner drafts. The lead tested and revised all three. Bonus work and submission remain separate.
 
 ## Local setup
 
@@ -85,6 +114,6 @@ AI usage log, Dec 22. Codex implemented and tested the commerce milestones and d
 
 With the server running, open another terminal in this checkout and run `npm run smoke:mcp`. This creates two fresh synthetic users and two simulated orders. It checks isolation and cancels the second order. The default target is `http://127.0.0.1:3100`. See the [operator guide and redacted evidence](docs/MCP.md) for Inspector setup, client responsibilities and deployment prerequisites.
 
-The local suite passed 24 tests across five files. The smoke runner tests protocol behavior only. Genie, actual model evaluation, incognito verification and public HTTPS Inspector after idle remain Dec 24 gates. Dec 25 is reserved for conditional bonuses, regression and handoff to Rohan.
+The Day 3 suite passed 24 tests across five files. The smoke runner tests protocol behavior only. Dec 25 is reserved for conditional bonuses, regression and handoff to Rohan.
 
 AI usage log, Dec 23. Codex integrated and verified the MCP server. Three gpt-6-luna workers contributed tool definitions and output schemas, integration tests and operator guidance. No public deployment was performed.
