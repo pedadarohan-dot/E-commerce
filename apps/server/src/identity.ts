@@ -1,3 +1,4 @@
+import { connectWithRetry } from '../../../packages/commerce/src/connect.js'
 import { createHash, randomBytes } from 'node:crypto'
 import type { Pool, PoolClient } from 'pg'
 import type { Request } from 'express'
@@ -18,7 +19,7 @@ export async function issue(db: Pool | PoolClient, id: string, demo: boolean) {
 }
 
 export async function register(pool: Pool, data: Profile, account?: {email:string, hash:string}) {
-  const db = await pool.connect()
+  const db = await connectWithRetry(() => pool.connect())
   try {
     await db.query('BEGIN')
     const result = await db.query<{id:string}>(`INSERT INTO users (email,password_hash,demo_expires_at)

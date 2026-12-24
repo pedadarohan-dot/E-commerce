@@ -31,7 +31,22 @@ Each case starts with a fresh profile and a ₹500 default if omitted. The evalu
 
 **Hosted checks, December 24.** On commit 6ad90b3, HTTPS health returned 200 and authenticated Inspector listed all eight tools. The remote SDK run verified isolation, unchanged carts after refusals, stale preview rejection, a second approval for ₹3,430, safe replay and cancellation. A fresh 390 × 844 Chrome session with reduced motion declined a preview, requested another, confirmed a simulated order and saw it accepted. A reduced viewport simulated keyboard space. Local Chrome checks cover nine layouts. On commit e9de4a5, a second Railway deployment seeded the same 120 restaurants and 3,000 dishes; the original authenticated session retained its ₹343 cart across redeployment. Both the application and PostgreSQL were observed sleeping before an authenticated MCP Inspector tools/list request woke them and listed all eight tools in 6,859 ms. A subsequent Inspector view_cart returned an empty cart for a fresh user (exit 0). All 31 CI tests passed. Recorded Railway metered usage at this check was $0.0005, not a guarantee of continued free availability. See the [deployment checklist](ARCHITECTURE.md#railway-free-deployment).
 
-Local mode needs no provider. Optional Gemini ranking requires an approved free-only key, verified available model and explicit environment flags from .env.example. The flag attests to external verification and does not itself check billing. The optional path streams a constrained selection from Gemini, while dialogue and tool execution stay in code. No live Gemini stream or quota was verified. A provider error stops selection without switching providers.
+Local mode needs no provider. Gemini ranking requires an approved free-only key, verified available model and explicit environment flags from .env.example. The flag attests to external verification and does not itself check billing. The hosted demo now uses Gemini 3.5 Flash-Lite for constrained selection among already-filtered dishes; dialogue and tool execution stay in code. Only the parsed preference and public shortlist are sent, not credentials, raw chat, addresses or approval handles. Use synthetic data only. A provider error stops selection without switching providers.
+
+**Live Gemini evaluation**, December 24: [full per-case JSON](evals/results.gemini.json), generated against the public Railway service. This is a separate run from the deterministic baseline above.
+
+| Measure | Observed |
+| --- | --- |
+| Task success | 32/40 (80%) |
+| Mean success across 13 prompt groups | 68.46% |
+| Measured constraint violations | 0 |
+| Mean MCP calls | 3.725 |
+| Mean / p95 end-to-end latency | 1,950 / 4,615 ms |
+| Model cost | Not metered by the runner (null); model text pricing is free on the verified unbilled project |
+
+Eight failures remain: the six catalogue-related cases described above, plus response errors for cases 2 and 30. Separate targeted follow-up probes initially encountered HTTP 500 during demo-token creation; later both cases successfully produced Gemini previews (₹409 Rava Upma and ₹272 Idli Sambar respectively), with no placement before consent. The follow-ups were preview-only, not a replacement full evaluation, so the original 32/40 stands. Railway also had one pre-deploy database connection timeout; waking the database and retrying restored service. These intermittent issues are known limitations, not evidence of universal reliability. A follow-up robustness fix retries transient database connection acquisition at most twice before migration, seeding or account creation, never replaying transactions. The two new focused tests and full local regression passed (33/33); lint, typecheck and production build also passed.
+
+To reproduce on an authorized unbilled provider deployment, set `TWIGGY_ORIGIN` to its HTTPS origin and `TWIGGY_EVAL_MODE=gemini`, then run `npm run eval`. The runner waits 6.5 seconds between cases, verifies the actual agent mode and writes `evals/results.gemini.json`, preserving the local baseline. The shared free quota must be checked before running. Do not run multiple evaluations concurrently. The provider model is [Gemini 3.5 Flash-Lite](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite).
 
 AI usage log, Dec 24. Codex integrated the MCP client, consent controls, streaming agent, evaluation checks and browser tests. Three gpt-6-luna workers contributed frontend, parser and runner drafts. The lead tested and revised all three. Bonus work and submission remain separate.
 
@@ -77,7 +92,7 @@ POST /api/auth/signup accepts email, password (12–128 characters) and a nested
 - Local Windows Node 24.15.0 and PostgreSQL 16 passed clean install, lint, typecheck, build and five Vitest integration tests. npm 12 blocked optional installation scripts for argon2 and esbuild. The actual hashing, TS execution and tests passed without changing approvals.
 - Applied both migrations, reran them, then seeded twice. SQL returned 120 unique restaurants in six cities, nine closed, 3,000 unique dishes and minimum spice 0. Preserve level zero despite the organizer field summary.
 - Compiled service returned HTTP 200 on GET /health and 401 on unauthenticated profile access. Two identical eval requests produced different owners. Changing A’s budget to ₹300 left B at ₹500. Tests cover all four diets, invalid login, logout, spoofed IDs, expiry and cleanup. No tokens or personal data recorded.
-- The public demo uses the deterministic parser. Live Gemini streaming and Gemini evaluation require verified free quota and secure credentials. Do not reuse local test credentials publicly.
+- The public demo uses a deterministic parser and Gemini ranking; the local baseline remains reproducible without provider access. Do not reuse local test credentials publicly.
 - AI usage log, Dec 21. Codex integrated identity, contracts, migrations and verification. Three gpt-6-luna workers assisted with CI, catalogue import and integration tests. The lead reviewed the changes and ran the gates.
 
 ## Day 2 commerce checkpoint · December 22, 2026

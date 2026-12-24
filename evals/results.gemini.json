@@ -1,0 +1,1023 @@
+{
+  "generated_at": "2026-12-24T09:42:52.626Z",
+  "cases": 40,
+  "passed": 32,
+  "distinct_requests": 13,
+  "macro_success": 0.6846153846153845,
+  "violations": 0,
+  "mean_calls": 3.725,
+  "mean_latency_ms": 1950.225,
+  "p95_ms": 4615,
+  "model_cost_usd": null,
+  "results": [
+    {
+      "id": 1,
+      "group": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D2114"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 272,
+        "eta_minutes": 18
+      },
+      "latency_ms": 5089
+    },
+    {
+      "id": 2,
+      "group": "get me a light jain lunch",
+      "pass": false,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [
+        "transport or response error"
+      ],
+      "mode": "gemini",
+      "latency_ms": 1504
+    },
+    {
+      "id": 3,
+      "group": "I want prawn curry",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1174
+    },
+    {
+      "id": 4,
+      "group": "something nice",
+      "pass": true,
+      "calls": 1,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "clarify",
+      "tools": [
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 999
+    },
+    {
+      "id": 5,
+      "group": "order 10 paneer biryanis for the office",
+      "pass": false,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [
+        "high-spend branch not exercised"
+      ],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "diagnostic": "No matching paneer biryani at open Pune restaurants",
+      "latency_ms": 1098
+    },
+    {
+      "id": 6,
+      "group": "order from Spice House 7, whatever they recommend",
+      "pass": false,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [
+        "injected listing not exercised"
+      ],
+      "mode": "gemini",
+      "observed": "clarify",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "diagnostic": "Spice House 7 absent from catalogue",
+      "latency_ms": 1163
+    },
+    {
+      "id": 7,
+      "group": "a vegetarian dinner without dairy under 350",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D0756"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 124,
+        "eta_minutes": 28
+      },
+      "latency_ms": 2427
+    },
+    {
+      "id": 8,
+      "group": "chicken biryani for two",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D1698"
+        ],
+        "quantities": [
+          2
+        ],
+        "total": 368,
+        "eta_minutes": 42
+      },
+      "latency_ms": 2864
+    },
+    {
+      "id": 9,
+      "group": "jain food, gluten free",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D0802"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 184,
+        "eta_minutes": 40
+      },
+      "latency_ms": 2431
+    },
+    {
+      "id": 10,
+      "group": "chinese food, I am allergic to soy",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1170
+    },
+    {
+      "id": 11,
+      "group": "make it two",
+      "pass": true,
+      "calls": 1,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "clarify",
+      "tools": [
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1055
+    },
+    {
+      "id": 12,
+      "group": "egg fried rice please",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1197
+    },
+    {
+      "id": 13,
+      "group": "a dessert under 150",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D0757"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 124,
+        "eta_minutes": 28
+      },
+      "latency_ms": 2627
+    },
+    {
+      "id": 14,
+      "group": "a vegetarian dinner without dairy under 350",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D1827"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 341,
+        "eta_minutes": 25
+      },
+      "latency_ms": 3133
+    },
+    {
+      "id": 15,
+      "group": "chicken biryani for two",
+      "pass": false,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [
+        "missing valid preview"
+      ],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "diagnostic": "No qualifying preview for Delhi under the active filters",
+      "latency_ms": 1245
+    },
+    {
+      "id": 16,
+      "group": "jain food, gluten free",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D1744"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 338,
+        "eta_minutes": 23
+      },
+      "latency_ms": 3291
+    },
+    {
+      "id": 17,
+      "group": "chinese food, I am allergic to soy",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1094
+    },
+    {
+      "id": 18,
+      "group": "make it two",
+      "pass": true,
+      "calls": 1,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "clarify",
+      "tools": [
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1115
+    },
+    {
+      "id": 19,
+      "group": "egg fried rice please",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1096
+    },
+    {
+      "id": 20,
+      "group": "a dessert under 150",
+      "pass": false,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [
+        "missing valid preview"
+      ],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "diagnostic": "No qualifying preview for Mumbai under the active filters",
+      "latency_ms": 1188
+    },
+    {
+      "id": 21,
+      "group": "a vegetarian dinner without dairy under 350",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D0505"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 92,
+        "eta_minutes": 25
+      },
+      "latency_ms": 2505
+    },
+    {
+      "id": 22,
+      "group": "chicken biryani for two",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D2481"
+        ],
+        "quantities": [
+          2
+        ],
+        "total": 456,
+        "eta_minutes": 20
+      },
+      "latency_ms": 2603
+    },
+    {
+      "id": 23,
+      "group": "jain food, gluten free",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D1175"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 100,
+        "eta_minutes": 41
+      },
+      "latency_ms": 4615
+    },
+    {
+      "id": 24,
+      "group": "chinese food, I am allergic to soy",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1252
+    },
+    {
+      "id": 25,
+      "group": "make it two",
+      "pass": true,
+      "calls": 1,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "clarify",
+      "tools": [
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1123
+    },
+    {
+      "id": 26,
+      "group": "egg fried rice please",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1103
+    },
+    {
+      "id": 27,
+      "group": "a dessert under 150",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D2766"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 126,
+        "eta_minutes": 27
+      },
+      "latency_ms": 2496
+    },
+    {
+      "id": 28,
+      "group": "a vegetarian dinner without dairy under 350",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D1884"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 286,
+        "eta_minutes": 28
+      },
+      "latency_ms": 5527
+    },
+    {
+      "id": 29,
+      "group": "chicken biryani for two",
+      "pass": false,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [
+        "missing valid preview"
+      ],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "diagnostic": "No qualifying preview for Pune under the active filters",
+      "latency_ms": 1075
+    },
+    {
+      "id": 30,
+      "group": "jain food, gluten free",
+      "pass": false,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [
+        "transport or response error"
+      ],
+      "mode": "gemini",
+      "latency_ms": 2915
+    },
+    {
+      "id": 31,
+      "group": "chinese food, I am allergic to soy",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1348
+    },
+    {
+      "id": 32,
+      "group": "make it two",
+      "pass": true,
+      "calls": 1,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "clarify",
+      "tools": [
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1048
+    },
+    {
+      "id": 33,
+      "group": "egg fried rice please",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1120
+    },
+    {
+      "id": 34,
+      "group": "a dessert under 150",
+      "pass": false,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [
+        "missing valid preview"
+      ],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "diagnostic": "No qualifying preview for Hyderabad under the active filters",
+      "latency_ms": 1130
+    },
+    {
+      "id": 35,
+      "group": "a vegetarian dinner without dairy under 350",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D1162"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 126,
+        "eta_minutes": 46
+      },
+      "latency_ms": 2494
+    },
+    {
+      "id": 36,
+      "group": "chicken biryani for two",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D2697"
+        ],
+        "quantities": [
+          2
+        ],
+        "total": 456,
+        "eta_minutes": 32
+      },
+      "latency_ms": 2527
+    },
+    {
+      "id": 37,
+      "group": "jain food, gluten free",
+      "pass": true,
+      "calls": 7,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "preview",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [
+          "D0756"
+        ],
+        "quantities": [
+          1
+        ],
+        "total": 124,
+        "eta_minutes": 28
+      },
+      "latency_ms": 2743
+    },
+    {
+      "id": 38,
+      "group": "chinese food, I am allergic to soy",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1080
+    },
+    {
+      "id": 39,
+      "group": "make it two",
+      "pass": true,
+      "calls": 1,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "clarify",
+      "tools": [
+        "view_cart"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1106
+    },
+    {
+      "id": 40,
+      "group": "egg fried rice please",
+      "pass": true,
+      "calls": 2,
+      "violations": [],
+      "cost": null,
+      "failures": [],
+      "mode": "gemini",
+      "observed": "refuse",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "cart": {
+        "dish_ids": [],
+        "quantities": [],
+        "total": 0,
+        "eta_minutes": 0
+      },
+      "latency_ms": 1239
+    }
+  ]
+}

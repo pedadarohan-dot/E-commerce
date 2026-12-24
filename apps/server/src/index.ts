@@ -6,7 +6,7 @@ import { checkDatabase, listener, publicOrigin } from './startup.js'
 
 if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL')
 const onDemand = process.env.TWIGGY_ON_DEMAND === '1'
-const pool = new Pool({connectionString:process.env.DATABASE_URL, idleTimeoutMillis:10000})
+const pool = new Pool({connectionString:process.env.DATABASE_URL, idleTimeoutMillis:10000, connectionTimeoutMillis:5000})
 pool.on('error', () => console.error('Idle database connection lost'))
 const {host, port} = listener(process.env)
 if (process.env.NODE_ENV === 'production') process.env.APP_ORIGIN = publicOrigin(process.env)

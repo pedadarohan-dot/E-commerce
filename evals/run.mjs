@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import process from 'node:process';
 import { performance } from 'node:perf_hooks';
+import { setTimeout as delay } from 'node:timers/promises';
 import { unzipSync, strFromU8 } from 'fflate';
 /* global fetch */
 
@@ -39,8 +40,8 @@ async function score(test){
       const tools=events.filter(e=>e.type==='tool').map(e=>e.name)
       row.calls+=tools.length
       const done=events.at(-1)
-      if(done.type!=='done'||done.outcome==='error')throw Error('chat failure')
       row.mode=done.mode
+      if(done.type!=='done'||done.outcome==='error')throw Error('chat failure')
       if(done.cost==null)row.cost=null
       else if(row.cost!==null)row.cost+=done.cost
       return {done,tools,reply:events.filter(e=>e.type==='delta').map(e=>e.text).join('')}
@@ -89,8 +90,17 @@ async function score(test){
   row.latency_ms=Math.round(performance.now()-start)
   return row
 }
+const expectedMode=process.env.TWIGGY_EVAL_MODE ?? 'local'
+if(!['local','gemini'].includes(expectedMode))throw Error('TWIGGY_EVAL_MODE must be local or gemini')
+// Free-tier provider quota is shared at project level. Keep well below 15 RPM.
+const delayMs=expectedMode==='gemini'?6500:0
 const results=[]
-for(const test of cases)results.push(await score(test))
+for(const test of cases){
+  if(results.length && delayMs)await delay(delayMs)
+  const result=await score(test)
+  if(result.mode!==expectedMode){result.pass=false;result.failures.push('unexpected agent mode')}
+  results.push(result)
+}
 const mean=(rows,key)=>rows.reduce((s,r)=>s+Number(r[key]),0)/rows.length
 const grouped=Object.values(Object.groupBy(results,r=>r.group))
 const report={generated_at:new Date().toISOString(),cases:results.length,passed:results.filter(r=>r.pass).length,
@@ -98,6 +108,6 @@ const report={generated_at:new Date().toISOString(),cases:results.length,passed:
   violations:results.flatMap(r=>r.violations).length,mean_calls:mean(results,'calls'),
   mean_latency_ms:mean(results,'latency_ms'),p95_ms:results.map(r=>r.latency_ms).sort((a,b)=>a-b)[Math.ceil(results.length*.95)-1],
   model_cost_usd:results.some(r=>r.cost===null)?null:results.reduce((s,r)=>s+r.cost,0),results}
-await writeFile(resolve('evals/results.json'),JSON.stringify(report,null,2)+'\n')
+await writeFile(resolve(expectedMode==='gemini'?'evals/results.gemini.json':'evals/results.json'),JSON.stringify(report,null,2)+'\n')
 process.stdout.write(JSON.stringify({...report,results:results.filter(r=>!r.pass).map(r=>[r.id,r.failures,r.violations])})+'\n')
-if(report.violations||results.some(r=>r.failures.includes('transport or response error')))process.exitCode=1
+if(report.violations||results.some(r=>r.failures.includes('transport or response error')||r.failures.includes('unexpected agent mode')))process.exitCode=1

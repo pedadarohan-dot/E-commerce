@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { unzipSync, strFromU8 } from 'fflate';
 import { Pool } from 'pg';
+import { connectWithRetry } from './connect.js';
 
 const SHA256 = 'c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f';
 const URL = 'https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip';
@@ -103,7 +104,7 @@ export async function loadCatalog(zipPath?: string): Promise<{ restaurants: Rest
 
 export async function seedCatalog(pool: Pool, zipPath?: string): Promise<void> {
   const { restaurants, dishes } = await loadCatalog(zipPath);
-  const client = await pool.connect();
+  const client = await connectWithRetry(() => pool.connect());
   try {
     await client.query('BEGIN');
     // Two bulk statements keep reseeding practical over remote PostgreSQL.
@@ -134,7 +135,7 @@ export async function seedCatalog(pool: Pool, zipPath?: string): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   check(process.env.DATABASE_URL, 'DATABASE_URL is required');
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
   try {
     await seedCatalog(pool, process.env.TWIGGY_ZIP);
     process.stdout.write('Seeded 120 restaurants and 3000 dishes.\n');

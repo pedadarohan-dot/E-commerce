@@ -1,10 +1,16 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { Client } from 'pg'
+import { connectWithRetry } from './connect.js'
 
 if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL')
-const db = new Client({ connectionString: process.env.DATABASE_URL })
-await db.connect()
+const db = await connectWithRetry(async () => {
+  const client = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 })
+  try { await client.connect(); return client } catch (error) {
+    await client.end().catch(() => undefined)
+    throw error
+  }
+})
 try {
   await db.query('BEGIN')
   await db.query('SELECT pg_advisory_xact_lock(804310)')
