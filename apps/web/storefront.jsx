@@ -3,6 +3,7 @@ import {Button} from './ui'
 import {groupOffers} from './catalogue-view.mjs'
 import {GlassLayer} from '@/components/liquid-glass/glass-layer'
 import {GlassLens} from '@/components/liquid-glass/glass-lens'
+import {GlassDialog,GlassDialogTrigger,GlassDialogContent,GlassDialogTitle,GlassDialogDescription,GlassDialogClose} from '@/components/liquid-glass/glass-dialog'
 
 const money=n=>'\u20b9'+Number(n??0).toLocaleString('en-IN')
 const diets={veg:'Vegetarian',jain:'Jain',eggetarian:'Eggetarian',nonveg:'Non-vegetarian'}
@@ -19,6 +20,8 @@ export function Icon({name}){
     location:<><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/></>,
     arrow:<path d="M4 12h16m-6-6 6 6-6 6"/>,
     check:<path d="m5 12 4 4L19 6"/>,
+    chevron:<path d="m9 5 7 7-7 7"/>,
+    close:<path d="m6 6 12 12M18 6 6 18"/>,
     history:<><path d="M4 11a8 8 0 1 1 2.4 6M4 5v6h6M12 8v5l3 2"/></>,
     back:<path d="M20 12H4m6-6-6 6 6 6"/>,
   }
@@ -53,15 +56,37 @@ export function Navigation({page,navigate,count}){
     </div>
   </nav>
 }
+function OfferPicker({group,selected,onChoose}){
+  return <GlassDialog>
+    <GlassDialogTrigger asChild>
+      <button type="button" className="offer-trigger" aria-label={'Compare '+group.offers.length+' offers for '+group.name}>
+        <span className="offer-source">{selected.restaurant}</span><span className="offer-link">{group.offers.length} offers <Icon name="chevron"/></span>
+      </button>
+    </GlassDialogTrigger>
+    <GlassDialogContent className="offer-sheet" dim={.38} tint={.94} blur={16} optics={{frame:false,borderAlpha:.25,rimShine:.65}}>
+      <div className="offer-sheet-header">
+        <div><GlassDialogTitle>{group.name}</GlassDialogTitle><GlassDialogDescription>{group.offers.length} available offers</GlassDialogDescription></div>
+        <GlassDialogClose className="offer-close" aria-label="Close offer comparison"><Icon name="close"/></GlassDialogClose>
+      </div>
+      <div className="offer-list" aria-label="Available offers">
+        {group.offers.map(o=><GlassDialogClose key={o.dish_id} data-offer-id={o.dish_id} aria-pressed={selected.dish_id===o.dish_id} className={'offer-row'+(selected.dish_id===o.dish_id?' selected':'')} onClick={()=>onChoose(o.dish_id)}>
+          <span className="offer-radio" aria-hidden="true">{selected.dish_id===o.dish_id&&<Icon name="check"/>}</span>
+          <span className="offer-info"><strong>{o.restaurant}</strong><small>{o.rating.toFixed(1)} ★ · {o.eta_minutes} min · Spice {o.spice_level}/5</small><small>{o.veg_type==='veg'?'Vegetarian':o.veg_type==='egg'?'Contains egg':'Non-veg'} · {o.allergens?.length?'Allergens: '+o.allergens.join(', '):'No allergens listed'}</small></span>
+          <span className="offer-price">{money(o.price)}</span>
+        </GlassDialogClose>)}
+      </div>
+    </GlassDialogContent>
+  </GlassDialog>
+}
 function DishCard({group,g,index}){
   const [offerId,setOfferId]=useState('')
   const d=group.offers.find(o=>o.dish_id===offerId)??group.offers[0]
   const diet=d.veg_type==='veg'?'Vegetarian':d.veg_type==='egg'?'Contains egg':'Non-veg'
-  return <article style={{'--i':index%12}} className="product-card" data-dish-key={group.key}>
+  return <article style={{'--i':index%12}} className="product-card" data-dish-key={group.key} data-selected-offer={d.dish_id} data-offer-count={group.offers.length}>
     <div className="product-body">
       <div className="dish-heading"><h3>{group.name}</h3><span className="dish-rating" aria-label={d.rating.toFixed(1)+' out of 5'}><span aria-hidden="true">★</span> {d.rating.toFixed(1)}</span></div>
       <div className="product-meta"><span className={'diet-mark '+d.veg_type} aria-hidden="true"/>{diet}<span className="meta-divider"/> {d.eta_minutes} min</div>
-      {group.offers.length>1?<label className="offer-picker"><span>{group.offers.length} options</span><select aria-label={'Choose offer for '+group.name} value={d.dish_id} onChange={e=>setOfferId(e.target.value)}>{group.offers.map(o=><option key={o.dish_id} value={o.dish_id}>{o.restaurant} · {money(o.price)} · {o.eta_minutes} min</option>)}</select></label>:<small className="dish-restaurant">{d.restaurant} · {d.cuisine}</small>}
+      {group.offers.length>1?<OfferPicker group={group} selected={d} onChoose={setOfferId}/>:<small className="dish-restaurant">{d.restaurant} · {d.cuisine}</small>}
       <div className="dish-details"><small>Spice {d.spice_level}/5</small><small>{d.allergens?.length?'Allergens: '+d.allergens.join(', '):'No allergens listed'}</small></div>
       <div className="product-footer"><strong>{money(d.price)}</strong><Button className="dish add-product" aria-label={'Add '+group.name} disabled={g.busy} onClick={()=>void g.changeCart(d.dish_id,'add',1)}>Add <span aria-hidden="true">+</span></Button></div>
     </div>
