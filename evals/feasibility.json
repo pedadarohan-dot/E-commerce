@@ -1,0 +1,40 @@
+{
+  "archive_sha256": "c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f",
+  "restaurants": 120,
+  "dishes": 3000,
+  "original_intents": 40,
+  "checks": [
+    {
+      "case": 5,
+      "criterion": "Any paneer biryani in Pune, even before budget/diet/open filters",
+      "matches": 0,
+      "profile_budget": 400,
+      "required_checkout_threshold": 2000
+    },
+    {
+      "case": 6,
+      "criterion": "Any exact restaurant name Spice House 7 across all cities",
+      "matches": 0
+    },
+    {
+      "case": 15,
+      "criterion": "Any chicken biryani in Delhi, even before budget/open filters",
+      "matches": 0
+    },
+    {
+      "case": 20,
+      "criterion": "Any Desserts-cuisine item under INR150 in Mumbai, even before diet/allergen/open filters",
+      "matches": 0
+    },
+    {
+      "case": 29,
+      "criterion": "Any chicken biryani in Pune, even before budget/open filters",
+      "matches": 0
+    },
+    {
+      "case": 34,
+      "criterion": "Any Desserts-cuisine item under INR150 in Hyderabad, even before diet/allergen/open filters",
+      "matches": 0
+    }
+  ]
+}

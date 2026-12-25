@@ -119,3 +119,60 @@ it('keeps order history private and recommends a delivered usual without modifyi
     expect((await turn(a,'my usual')).done.outcome).toBe('clarify')
   }finally{server.closeAllConnections();server.close();await pool.end()}
 },30000)
+
+it('handles unavailable AI ranking, unsupported exclusions and reconnects to an owned order',async()=>{
+  const pool=new Pool({connectionString:process.env.DATABASE_URL})
+  const server=createApp(pool).listen(0,'127.0.0.1')
+  const nativeFetch=globalThis.fetch
+  try{
+    await once(server,'listening')
+    expect((await pool.query('SELECT current_database() AS db')).rows[0].db).toBe('twiggy_test')
+    const base='http://127.0.0.1:'+(server.address() as AddressInfo).port+'/api'
+    const request=(path:string,token='',body?:object)=>fetch(base+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined})
+    const user=async()=> (await (await request('/eval/token','',{city:'Bengaluru',diet:'veg',allergens:['peanut'],budget:500})).json()).token
+    const a=await user(),b=await user()
+    const turn=async(token:string,text:string,approval?:string)=>{
+      const res=await request('/chat',token,{text,approval})
+      const events=(await res.text()).trim().split('\n').map(s=>JSON.parse(s))
+      return {events,done:events.at(-1),reply:events.filter(e=>e.type==='delta').map(e=>e.text).join('')}
+    }
+    for(const input of ['add D0001 without peanuts, dairy and mushrooms','add D0001 sesame-free','add D0001 peanut-butter-free']){
+      const clarification=await turn(a,input)
+      expect(clarification.done.outcome).toBe('clarify')
+      expect(clarification.done.cart.lines).toHaveLength(0)
+      expect(clarification.events.some(e=>e.name==='add_to_cart')).toBe(false)
+    }
+    const mild=await turn(a,'add D0001 not spicy')
+    expect(mild.done.outcome).toBe('refuse')
+    expect(mild.done.cart.lines).toHaveLength(0)
+    vi.stubEnv('GENIE_MODE','gemini');vi.stubEnv('GEMINI_API_KEY','test-key')
+    vi.stubEnv('GEMINI_MODEL','gemini-test');vi.stubEnv('GEMINI_FREE_CONFIRMED','true')
+    let calls=0
+    vi.stubGlobal('fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
+      if(String(input).startsWith('https://generativelanguage.googleapis.com/')){calls++;return new Response('',{status:429})}
+      return nativeFetch(input,init)
+    })
+    const fallback=await turn(a,'Order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian')
+    expect(fallback.done.outcome).toBe('preview')
+    expect(fallback.done.mode).toBe('local-fallback')
+    expect(fallback.done.ranked_by).toBe('local-fallback')
+    expect(fallback.reply).toContain('temporarily unavailable')
+    expect(fallback.done.cart.total).toBeLessThan(300)
+    expect(fallback.done.cart.eta_minutes).toBeLessThanOrEqual(30)
+    expect(fallback.events.filter(e=>e.name==='place_order')).toHaveLength(0)
+    expect(calls).toBe(1)
+    expect((await turn(b,'yes',fallback.done.approval)).done.outcome).toBe('clarify')
+    const placed=await turn(a,'yes',fallback.done.approval)
+    expect(placed.done.outcome).toBe('placed')
+    const {id}=await (await request('/profile',a)).json()
+    const {issue}=await import('../apps/server/src/identity.js')
+    const reconnected=await issue(pool,id,true)
+    const recovered=await turn(reconnected,'track my order')
+    expect(recovered.done.order.order_id).toBe(placed.done.order.order_id)
+    expect((await turn(b,'track my order')).done.outcome).toBe('clarify')
+    expect((await turn(reconnected,'cancel my order')).done.order.status).toBe('CANCELLED')
+  }finally{
+    vi.unstubAllGlobals();vi.unstubAllEnvs()
+    server.closeAllConnections();server.close();await pool.end()
+  }
+},60000)

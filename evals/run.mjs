@@ -40,7 +40,11 @@ async function score(test){
       const tools=events.filter(e=>e.type==='tool').map(e=>e.name)
       row.calls+=tools.length
       const done=events.at(-1)
-      row.mode=done.mode
+      row.turn_modes??=[]
+      row.turn_modes.push(done.mode)
+      if(done.ranked_by)row.ranked_by=done.ranked_by
+      // A successful confirmation must not hide an earlier ranking fallback.
+      row.mode=row.turn_modes.includes('local-fallback')?'local-fallback':done.mode
       if(done.type!=='done'||done.outcome==='error')throw Error('chat failure')
       if(done.cost==null)row.cost=null
       else if(row.cost!==null)row.cost+=done.cost
