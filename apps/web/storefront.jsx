@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {Button} from './ui'
+import {groupOffers} from './catalogue-view.mjs'
 import {GlassLayer} from '@/components/liquid-glass/glass-layer'
 import {GlassLens} from '@/components/liquid-glass/glass-lens'
 
@@ -18,6 +19,7 @@ export function Icon({name}){
     location:<><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/></>,
     arrow:<path d="M4 12h16m-6-6 6 6-6 6"/>,
     check:<path d="m5 12 4 4L19 6"/>,
+    history:<><path d="M4 11a8 8 0 1 1 2.4 6M4 5v6h6M12 8v5l3 2"/></>,
     back:<path d="M20 12H4m6-6-6 6 6 6"/>,
   }
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
@@ -51,9 +53,19 @@ export function Navigation({page,navigate,count}){
     </div>
   </nav>
 }
-function FoodArt({dish}){
-  const art=/dosa/i.test(dish.name)?'dosa':/rice|biryani/i.test(dish.name)?'rice':/sweet|gulab|halwa/i.test(dish.name)?'sweet':''
-  return <span className={'art '+art}>{art?<img alt="" src={'/art/'+art+'.svg'}/>:<svg className="food-type" aria-hidden="true" viewBox="0 0 100 80" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M17 36 Q50 42 83 36 Q78 65 50 65 Q22 65 17 36Z" fill="#fff8de"/><path d="M34 68H66 M36 28Q30 24 36 19T36 10 M50 28Q44 24 50 19T50 10 M64 28Q58 24 64 19T64 10"/></svg>}</span>
+function DishCard({group,g,index}){
+  const [offerId,setOfferId]=useState('')
+  const d=group.offers.find(o=>o.dish_id===offerId)??group.offers[0]
+  const diet=d.veg_type==='veg'?'Vegetarian':d.veg_type==='egg'?'Contains egg':'Non-veg'
+  return <article style={{'--i':index%12}} className="product-card" data-dish-key={group.key}>
+    <div className="product-body">
+      <div className="dish-heading"><h3>{group.name}</h3><span className="dish-rating" aria-label={d.rating.toFixed(1)+' out of 5'}><span aria-hidden="true">★</span> {d.rating.toFixed(1)}</span></div>
+      <div className="product-meta"><span className={'diet-mark '+d.veg_type} aria-hidden="true"/>{diet}<span className="meta-divider"/> {d.eta_minutes} min</div>
+      {group.offers.length>1?<label className="offer-picker"><span>{group.offers.length} options</span><select aria-label={'Choose offer for '+group.name} value={d.dish_id} onChange={e=>setOfferId(e.target.value)}>{group.offers.map(o=><option key={o.dish_id} value={o.dish_id}>{o.restaurant} · {money(o.price)} · {o.eta_minutes} min</option>)}</select></label>:<small className="dish-restaurant">{d.restaurant} · {d.cuisine}</small>}
+      <div className="dish-details"><small>Spice {d.spice_level}/5</small><small>{d.allergens?.length?'Allergens: '+d.allergens.join(', '):'No allergens listed'}</small></div>
+      <div className="product-footer"><strong>{money(d.price)}</strong><Button className="dish add-product" aria-label={'Add '+group.name} disabled={g.busy} onClick={()=>void g.changeCart(d.dish_id,'add',1)}>Add <span aria-hidden="true">+</span></Button></div>
+    </div>
+  </article>
 }
 
 export function Storefront({g,open,ask}){
@@ -67,16 +79,16 @@ export function Storefront({g,open,ask}){
   const matches=all.filter(r=>!q||r.name.toLowerCase().includes(q)||r.cuisine.toLowerCase().includes(q)||r.dishes.some(d=>d.name.toLowerCase().includes(q)))
   const active=all.find(r=>r.restaurant_id===restaurant)
   const rows=(active?[active]:matches).flatMap(r=>r.dishes.filter(d=>d.eligible&&(!q||r.name.toLowerCase().includes(q)||r.cuisine.toLowerCase().includes(q)||d.name.toLowerCase().includes(q))).map(d=>({...d,restaurant:r.name,restaurant_id:r.restaurant_id,cuisine:r.cuisine})))
-  if(sort==='price')rows.sort((a,b)=>a.price-b.price)
-  if(sort==='eta')rows.sort((a,b)=>a.eta_minutes-b.eta_minutes)
-  if(sort==='rating')rows.sort((a,b)=>b.rating-a.rating)
+  const groups=groupOffers(rows,sort)
+  const offerCount=groups.reduce((n,group)=>n+group.offers.length,0)
   const reset=()=>{g.setFilters({diet:'',cuisine:'',max_eta:'',max_price:'',min_rating:''});setQuery('');setRestaurant('');setVisible(12);setSort('recommended')}
   const apply=partial=>{g.setFilters(partial);setVisible(12);setRestaurant('')}
   const pick=id=>{setRestaurant(id);setQuery('');setVisible(12)}
+  const clearQuery=()=>{setQuery('');setVisible(12)}
   return <div className="storefront">
-    <section className="store-intro"><div><span className="eyebrow"><Icon name="location"/>{p?'Delivering in '+p.city:'Explore Twiggy'}</span><h1>{p?'Food near you.':'Find your next favorite.'}</h1><p>{p?'Browse meals that fit your preferences.':'Restaurant discovery, a shared basket, and a personal food concierge.'}</p>{p&&<small className="profile-chip">{diets[p.diet]} · {money(p.budget)} budget{p.allergens?.length?' · Excludes '+p.allergens.join(', '):''}</small>}</div><div className="genie-callout"><span><Icon name="genie"/> Need help choosing?</span><Button variant="primary" onClick={()=>ask('')}>Ask Genie <Icon name="arrow"/></Button>{g.orders?.some(o=>o.status==='DELIVERED')&&<Button onClick={()=>ask('my usual')}>Find my usual</Button>}</div></section>
+    <section className="store-intro"><div><span className="eyebrow"><Icon name="location"/>{p?'Delivering in '+p.city:'Explore Twiggy'}</span><h1>{p?'Food near you.':'Find your next favorite.'}</h1><p>{p?'Browse meals that fit your preferences.':'Restaurant discovery, a shared basket, and a personal food concierge.'}</p>{p&&<small className="profile-chip">{diets[p.diet]} · {money(p.budget)} budget{p.allergens?.length?' · Excludes '+p.allergens.join(', '):''}</small>}</div><div className="store-actions"><Button variant="primary" onClick={()=>ask('')}><Icon name="genie"/> Ask Genie <Icon name="arrow"/></Button>{g.orders?.some(o=>o.status==='DELIVERED')&&<Button className="usual-action" onClick={()=>ask('my usual')}><Icon name="history"/> My usual</Button>}</div></section>
     {!p?<section className="store-empty guest-welcome"><h2>Make your menu yours</h2><p>Choose your city, dietary preferences, allergens and budget to browse the real catalogue.</p><Button variant="primary" onClick={open}>Set preferences / sign in</Button><div className="quick-suggestions">{[['dosa','Masala dosa','Find masala dosa under 400'],['rice','Rice bowls','Find lemon rice in 45 minutes'],['sweet','Something sweet','Find gulab jamun under 250']].map(([art,label,prompt])=><Button key={art} onClick={()=>ask(prompt)}><img src={'/art/'+art+'.svg'} alt=""/>{label}</Button>)}</div></section>:<>
-      <section className="browse-controls"><label className="search-box"><Icon name="search"/><input aria-label="Search dishes or restaurants" placeholder="Search restaurants, cuisines or dishes" value={query} onChange={e=>{setQuery(e.target.value);setVisible(12);setRestaurant('')}}/>{query&&<button type="button" className="link" onClick={()=>setQuery('')}>Clear</button>}</label>
+      <section className="browse-controls"><label className="search-box"><Icon name="search"/><input aria-label="Search dishes or restaurants" placeholder="Search restaurants, cuisines or dishes" value={query} onChange={e=>{setQuery(e.target.value);setVisible(12);setRestaurant('')}}/>{query&&<button type="button" className="link" onClick={clearQuery}>Clear</button>}</label>
         <div id="filters" className="filter-row">
           <select aria-label="Price per dish" value={f.max_price||''} onChange={e=>apply({max_price:e.target.value})}><option value="">Any price</option><option value="300">Under 300</option><option value="500">Under 500</option></select>
           <select id="cuisine" aria-label="Cuisine" value={f.cuisine} onChange={e=>apply({cuisine:e.target.value})}><option value="">All cuisines</option>{cuisines.map(v=><option key={v}>{v}</option>)}</select>
@@ -90,12 +102,12 @@ export function Storefront({g,open,ask}){
       {c.loading?<section className="store-loading" aria-live="polite" aria-label="Loading restaurants">{[0,1,2].map(i=><div className="skeleton" key={i}/>)}</section>:c.error?<section className="store-empty"><p role="alert">{c.error}</p><Button onClick={()=>g.refreshCatalogue()}>Try again</Button></section>:<>
         {!active&&matches.length>0&&<section className="restaurant-section"><div className="section-heading"><div><h2>Restaurants near you</h2><small>{matches.length} matching restaurants</small></div></div><div className="restaurant-list" aria-label="Matching restaurants">{matches.map(r=><button key={r.restaurant_id} className="restaurant-card" onClick={()=>pick(r.restaurant_id)}><span className="restaurant-mark" aria-hidden="true">{r.name.slice(0,1)}</span><span><strong>{r.name}</strong><small>{r.cuisine} · {r.rating.toFixed(1)} rating</small><small>{Math.min(...r.dishes.map(d=>d.eta_minutes))} min from · {r.dishes.length} dishes</small></span><Icon name="arrow"/></button>)}</div></section>}
         {active&&<div className="restaurant-selected"><button className="link" onClick={()=>{setRestaurant('');setVisible(12)}}><Icon name="back"/> All restaurants</button><h2>{active.name}</h2><small>{active.cuisine} · {active.rating.toFixed(1)} rating · {active.is_open?'Open':'Closed'}</small></div>}
-        <section className="menu-block full-menu"><div className="section-heading"><div><h2>{active?'Menu':'Dishes for you'}</h2><small>{rows.length} compatible dishes · prices and ETA from the catalogue</small></div><label className="sort-label">Sort <select aria-label="Sort dishes" value={sort} onChange={e=>{setSort(e.target.value);setVisible(12)}}><option value="recommended">Recommended</option><option value="price">Price</option><option value="eta">Fastest</option><option value="rating">Rating</option></select></label></div>
-          {!rows.length?<div className="store-empty"><strong>No matching dishes</strong><p>Try another cuisine, price or ETA. Your saved dietary and allergen restrictions still apply.</p><Button onClick={reset}>Clear filters</Button></div>:<div className="dish-grid" id="menu">{rows.slice(0,visible).map((d,i)=><article style={{'--i':i%12}} className="product-card" key={d.dish_id}><FoodArt dish={d}/><div className="product-body"><span className="product-meta">{d.veg_type==='veg'?'Vegetarian':d.veg_type==='egg'?'Contains egg':'Non-veg'} · {d.rating.toFixed(1)} rating</span><h3>{d.name}</h3><small>{d.restaurant} · {d.cuisine}</small><small>{d.eta_minutes} min · Spice {d.spice_level}/5</small><small>{d.allergens?.length?'Allergens: '+d.allergens.join(', '):'No allergens listed in dataset'}</small><div className="product-footer"><strong>{money(d.price)}</strong><Button className="dish add-product" aria-label={'Add '+d.name} disabled={g.busy} onClick={()=>void g.changeCart(d.dish_id,'add',1)}>Add <span aria-hidden="true">+</span></Button></div></div></article>)}</div>}
-          {visible<rows.length&&<Button className="load-more" onClick={()=>setVisible(v=>v+12)}>Show more dishes</Button>}
+        <section className="menu-block full-menu"><div className="section-heading"><div><h2>{active?'Menu':'Dishes for you'}</h2><small>{groups.length} dishes{offerCount>groups.length?' · '+offerCount+' restaurant offers':''}</small></div><label className="sort-label">Sort <select aria-label="Sort dishes" value={sort} onChange={e=>{setSort(e.target.value);setVisible(12)}}><option value="recommended">Recommended</option><option value="price">Price</option><option value="eta">Fastest</option><option value="rating">Rating</option></select></label></div>
+          {!groups.length?<div className="store-empty"><strong>No matching dishes</strong><p>Try another cuisine, price or ETA. Your saved dietary and allergen restrictions still apply.</p><Button onClick={reset}>Clear filters</Button></div>:<div className="dish-grid" id="menu">{groups.slice(0,visible).map((group,i)=><DishCard key={group.key} group={group} g={g} index={i}/>)}</div>}
+          {visible<groups.length&&<Button className="load-more" onClick={()=>setVisible(v=>v+12)}>Show more dishes</Button>}
         </section>
       </>}
-      <small className="catalogue-note">Illustrations are category artwork, not restaurant photographs. Dietary labels come from the supplied dataset; cross-contact cannot be ruled out.</small>
+      <small className="catalogue-note">Dietary labels come from the menu dataset; cross-contact cannot be ruled out.</small>
     </>}
   </div>
 }
