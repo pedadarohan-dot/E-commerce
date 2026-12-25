@@ -11,6 +11,7 @@ import {useGenie} from './useGenie'
 import {GroupHost,GroupGuest} from './groups'
 import {Icon,Navigation,Storefront,OrderPage} from './storefront'
 import './style.css'
+import './experience.css'
 
 const money=n=>'₹'+Number(n??0).toLocaleString('en-IN')
 const cities=['Bengaluru','Mumbai','Delhi','Hyderabad','Chennai','Pune']
@@ -58,21 +59,22 @@ function Preferences({g,close}) {
 function Basket({g,open,navigate,expanded=false}){
   const {cart,order,busy}=g
   const lines=linesOf(cart)
-  return <aside id="basket" tabIndex={-1}>
-    <div className="row"><h2>Your basket</h2><b id="basket-count" className={lines.length?"":"empty-count"}>{lines.reduce((n,l)=>n+l.quantity,0)}</b></div>
-    {order&&<div className="order-inline"><div id="order-status" role="status">Order {order.status.toLowerCase().replaceAll('_',' ')}</div><button className="link" onClick={()=>navigate('orders')}>Track order <Icon name="arrow"/></button></div>}
+  return <aside id="basket" className={expanded?'basket-expanded':'basket-compact'} tabIndex={-1}>
+    <div className="basket-title row"><h2>{expanded?'Items':'Your basket'}</h2><b id="basket-count" className={lines.length?"":"empty-count"}>{lines.reduce((n,l)=>n+l.quantity,0)}</b></div>
+    {order&&<div className="order-inline"><div id="order-status" role="status"><span className="delivery-dot" aria-hidden="true"/>Order {order.status.toLowerCase().replaceAll('_',' ')}</div><button className="link" onClick={()=>navigate('orders')}>Track <Icon name="chevron"/></button></div>}
     <div id="cart-lines">{lines.length?lines.map(l=><div className="line" key={l.dish_id}>
-      <strong>{nameOf(l)}</strong><small>{cart.restaurant}</small><small className="dish-time">{cart.eta_minutes} min</small>
-      <div className="row"><div className="cart-controls">
+      <div className="line-details"><strong>{nameOf(l)}</strong><small>{cart.restaurant} · {cart.eta_minutes} min</small></div>
+      <div className="line-actions"><div className="cart-controls">
         <Button disabled={busy} aria-label={'Decrease '+nameOf(l)} onClick={()=>void g.changeCart(l.dish_id,l.quantity===1?'remove':'set',l.quantity-1)}>−</Button>
-        {l.quantity}
+        <span aria-label={'Quantity '+l.quantity}>{l.quantity}</span>
         <Button disabled={busy} aria-label={'Increase '+nameOf(l)} onClick={()=>void g.changeCart(l.dish_id,'set',l.quantity+1)}>+</Button></div>
-        {money(l.line_total??l.price*l.quantity)}</div></div>):<div className="empty-basket"><p>{order?'Follow your order here.':'Your basket is empty.'}</p>{expanded&&<Button onClick={()=>navigate('browse')}>Browse dishes</Button>}</div>}</div>
-    <div className="row total">Subtotal<strong id="cart-total">{priceOf(cart)}</strong></div>
-    {lines.length>0&&<Button id="review" variant="primary" className="w-full" disabled={busy} onClick={()=>g.sendChat('preview')}>Review order</Button>}
-    {!expanded&&<button className="link basket-link" onClick={()=>navigate('basket')}>Open basket <Icon name="arrow"/></button>}
-    <button className="link preferences-link" disabled={busy} onClick={open}>{g.profile?diets[g.profile.diet]+", "+money(g.profile.budget)+" budget":"Set city, diet and budget"}</button>
-    <small className="demo-disclaimer">Simulated orders only. No payment.</small>
+        <strong className="line-price">{money(l.line_total??l.price*l.quantity)}</strong></div></div>):<div className="empty-basket"><span className="empty-symbol"><Icon name="basket"/></span><strong>Your basket is empty.</strong>{expanded&&<Button onClick={()=>navigate('browse')}>Browse dishes</Button>}</div>}</div>
+    <div className="basket-summary">
+      <div className="row total"><span>Subtotal</span><strong id="cart-total">{priceOf(cart)}</strong></div>
+      {lines.length>0&&<Button id="review" variant="primary" className="w-full" disabled={busy} onClick={()=>g.sendChat('preview')}>Review order <Icon name="arrow"/></Button>}
+      {!expanded&&<button className="link basket-link" onClick={()=>navigate('basket')}>Open basket <Icon name="chevron"/></button>}
+      <div className="basket-foot"><button className="link preferences-link" disabled={busy} onClick={open}>{g.profile?diets[g.profile.diet]+", "+money(g.profile.budget)+" budget":"Set city, diet and budget"}</button><small className="demo-disclaimer">Simulated orders only. No payment.</small></div>
+    </div>
   </aside>
 }
 
@@ -80,11 +82,10 @@ function Review({g}){
   const p=g.preview
   function answer(text){if(!g.busy)void g.sendChat(text)}
   return <GlassDialog open onOpenChange={v=>{if(!v)answer('no')}}>
-    <GlassDialogContent id="preview" optics={{frame:false}}>
+    <GlassDialogContent id="preview" className="review-pane" optics={{frame:false}}>
       <GlassDialogTitle>{p.challenge?'Approve this amount again?':'Review your order'}</GlassDialogTitle>
       <GlassDialogDescription><span>{p.restaurant}</span><span>{p.eta_minutes} min</span><span>Simulated order</span></GlassDialogDescription>
-      <div className="min-h-0 overflow-auto">{linesOf(p).map(l=><p key={l.dish_id}>{l.quantity} × {nameOf(l)}</p>)}
-      <strong>Total {priceOf(p)}</strong></div>
+      <div className="review-lines min-h-0 overflow-auto">{linesOf(p).map(l=><p key={l.dish_id}><span className="review-quantity">{l.quantity} ×</span> {nameOf(l)}</p>)}<div className="row review-total"><span>Total</span><strong>{priceOf(p)}</strong></div></div>
       <GlassDialogFooter><GlassDialogClose>Keep editing</GlassDialogClose>
       <GlassDialogClose variant="solid" onClick={e=>{e.preventDefault();answer('yes')}}>{p.challenge?'Yes, approve amount':'Yes, confirm'}</GlassDialogClose></GlassDialogFooter>
     </GlassDialogContent>
@@ -188,7 +189,8 @@ function GenieMark({large=false}){
 }
 function ChatExperience({g,text,setText,draft,submit,history,navigate,open}){
   const input=useRef(null)
-  const hasMessages=g.messages.length>0
+  const hasMessages=g.messages.some(m=>m.kind!=='notice')
+  const visibleMessages=hasMessages?g.messages:g.messages.filter(m=>m.kind==='notice').slice(-1)
   useEffect(()=>{
     const e=input.current
     if(!e)return
@@ -213,7 +215,7 @@ function ChatExperience({g,text,setText,draft,submit,history,navigate,open}){
         <p>Tell me what sounds good. I'll find dishes that fit your taste, budget and delivery time.</p>
         <div id="quick" className="genie-suggestions" aria-label="Try a request">{promptRows.map(([label,prompt])=><button type="button" key={label} onClick={()=>draft(prompt)}>{label}<Icon name="arrow"/></button>)}</div>
       </div>}
-      <div id="messages" role="log" aria-label="Conversation">{g.messages.map(m=>m.kind==='you'?<article key={m.id} className="chat-turn human-turn"><span className="sr-only">You</span><p className="you">{m.text}</p></article>:m.kind==='notice'?<p className="notice" key={m.id}><Icon name="check"/>{m.text}</p>:<article key={m.id} className="chat-turn assistant-turn"><div className="assistant-identity"><GenieMark/><span>Genie</span></div><p className="genie">{m.text}{m.text.includes("Weather: Open-Meteo.")&&<small><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather source</a></small>}</p></article>)}</div>
+      <div id="messages" role="log" aria-label="Conversation">{visibleMessages.map(m=>m.kind==='you'?<article key={m.id} className="chat-turn human-turn"><span className="sr-only">You</span><p className="you">{m.text}</p></article>:m.kind==='notice'?<p className="notice" key={m.id}><Icon name="check"/>{m.text}</p>:<article key={m.id} className="chat-turn assistant-turn"><div className="assistant-identity"><GenieMark/><span>Genie</span></div><p className="genie">{m.text}{m.text.includes("Weather: Open-Meteo.")&&<small><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather source</a></small>}</p></article>)}</div>
       <Trace trace={g.trace} busy={g.busy}/>
       {g.options.length>0&&<div className="chat-options" aria-label="Suggested dishes">{g.options.map(o=><button className="option" key={o.dish_id} disabled={g.busy} onClick={()=>g.sendChat("add "+o.dish_id)}><span>{o.name}</span><small>{o.eta_minutes} min</small><strong>{money(o.price)} <span aria-hidden="true">+</span></strong></button>)}</div>}
     </div>
@@ -266,7 +268,7 @@ function App(){
   useEffect(()=>{
     if(g.profile&&queued&&!prefs){void g.sendChat(queued);queue('');setText('')}
   },[g.profile,prefs,queued])
-  useEffect(()=>{if(history.current)history.current.scrollTop=history.current.scrollHeight},[g.messages,g.trace,g.options,page])
+  useEffect(()=>{if(history.current)history.current.scrollTop=g.messages.some(m=>m.kind!=='notice')?history.current.scrollHeight:0},[g.messages,g.trace,g.options,page])
   useEffect(()=>{
     const header=document.querySelector('.app-header')
     const measure=()=>{if(header)document.documentElement.style.setProperty('--twiggy-header',header.getBoundingClientRect().height+'px')}
@@ -277,23 +279,23 @@ function App(){
   return <>
     <header className="app-header"><div className="topbar">
       <a className="brand" href="#browse" onClick={e=>{e.preventDefault();navigate('browse')}} aria-label="Twiggy Genie home">twiggy<span>genie</span></a>
-      <Button id="profile-open" glass disabled={g.busy} onClick={open}><Icon name="location"/>{g.profile?.city??'Preferences'}</Button>
-      {g.profile&&<button id="signout" disabled={g.busy} className="link" onClick={()=>{setText('');void g.signOut()}}>Sign out</button>}
+      <Navigation page={page} navigate={navigate} count={count}/><div className="header-actions"><Button id="profile-open" glass disabled={g.busy} onClick={open}><Icon name="location"/>{g.profile?.city??'Preferences'}</Button>
+      {g.profile&&<button id="signout" disabled={g.busy} className="link" aria-label="Sign out" title="Sign out" onClick={()=>{setText('');void g.signOut()}}><Icon name="logout"/><span>Sign out</span></button>}
       <Button id="bag" glass onClick={()=>navigate('basket')}><Icon name="basket"/><span>Basket</span><strong>{priceOf(g.cart)}</strong></Button>
-    </div><Navigation page={page} navigate={navigate} count={count}/></header>
+    </div></div></header>
     <main className={`app-shell route-${page}`}>
       <div key={page} id="page-view" role="tabpanel" aria-labelledby={'nav-'+page} className="page-content min-w-0">
         {g.error&&!prefs&&<p className="global-alert" role="alert">{g.error}</p>}
         {page==='browse'&&<Storefront g={g} open={open} ask={draft}/>}
         {page==='genie'&&<ChatExperience g={g} text={text} setText={setText} draft={draft} submit={submit} history={history} navigate={navigate} open={open}/>}
-        {page==='basket'&&<><div className="page-heading"><div><span className="eyebrow">Checkout</span><h1>Review your basket.</h1></div><Button onClick={()=>navigate('browse')}>Add dishes</Button></div><div className="basket-panel"><Basket g={g} open={open} navigate={navigate} expanded/></div>{g.cartNotice&&<p className="cart-notice" role="status"><Icon name="check"/>{g.cartNotice}</p>}</>}
+        {page==='basket'&&<><div className="page-heading"><div><span className="eyebrow">Checkout</span><h1>Your basket</h1></div><Button className="quiet-action" onClick={()=>navigate('browse')}>Add dishes <Icon name="chevron"/></Button></div><div className="basket-panel"><Basket g={g} open={open} navigate={navigate} expanded/></div>{g.cartNotice&&<p className="cart-notice" role="status"><Icon name="check"/>{g.cartNotice}</p>}</>}
         {page==='orders'&&<OrderPage g={g} navigate={navigate}/>}
       </div>
       {['genie','basket'].includes(page)&&<div className="side min-w-0">
         {page==='genie'&&<div className="basket-panel"><Basket g={g} open={open} navigate={navigate}/>{g.cartNotice&&<p className="cart-notice inset" role="status"><Icon name="check"/>{g.cartNotice}</p>}</div>}
         {page==='basket'&&g.profile&&<GroupHost key={g.profile.id} g={g}/>}
-        {page==='genie'&&<Button onClick={()=>navigate('basket')}>Order together <Icon name="arrow"/></Button>}
-        <Button popoverTarget="ordering-guide">How ordering works</Button>
+        {page==='genie'&&<Button className="quiet-action" onClick={()=>navigate('basket')}>Order together <Icon name="arrow"/></Button>}
+        <Button className="quiet-action" popoverTarget="ordering-guide">How ordering works</Button>
         <div popover="auto" id="ordering-guide"><section className="guide-content"><strong>You choose when to order</strong><p>Check the basket, then confirm the preview. Orders over ₹2,000 need a second yes. You can decline and keep editing.</p></section></div>
       </div>}
     </main>
