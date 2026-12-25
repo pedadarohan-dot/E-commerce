@@ -31,7 +31,7 @@ describe('provider resilience',()=>{
 })
 describe('allergen list safety',()=>{
   it('rejects an unrepresented third or later exclusion',()=>{
-    for(const text of ['order D0001 without peanuts, dairy and mushrooms','add D0001 without milk and soy and sesame','add D0001 sesame-free','add D0001 without peanuts/cinnamon','add D0001 without nuts or peanuts, badam'])expect(unknownExclusion(text)).toBe(true)
+    for(const text of ['order D0001 without peanuts, dairy and mushrooms','add D0001 without milk and soy and sesame','add D0001 sesame-free','add D0001 peanut-butter-free','add D0001 without peanuts mushroom','add D0001 without peanuts/cinnamon','add D0001 without nuts or peanuts, badam'])expect(unknownExclusion(text)).toBe(true)
   })
   it('accepts documented tags and separate request clauses',()=>{
     for(const text of ['no peanuts, I am vegetarian','without groundnuts, milk, and wheat','without peanuts and dairy under 350','order dairy-free dosa'])expect(unknownExclusion(text)).toBe(false)

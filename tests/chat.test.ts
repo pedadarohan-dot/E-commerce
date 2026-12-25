@@ -136,7 +136,7 @@ it('handles unavailable AI ranking, unsupported exclusions and reconnects to an 
       const events=(await res.text()).trim().split('\n').map(s=>JSON.parse(s))
       return {events,done:events.at(-1),reply:events.filter(e=>e.type==='delta').map(e=>e.text).join('')}
     }
-    for(const input of ['add D0001 without peanuts, dairy and mushrooms','add D0001 sesame-free']){
+    for(const input of ['add D0001 without peanuts, dairy and mushrooms','add D0001 sesame-free','add D0001 peanut-butter-free']){
       const clarification=await turn(a,input)
       expect(clarification.done.outcome).toBe('clarify')
       expect(clarification.done.cart.lines).toHaveLength(0)

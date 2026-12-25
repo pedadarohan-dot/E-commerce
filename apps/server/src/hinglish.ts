@@ -60,7 +60,13 @@ export function exclusionList(text:string):{allergens:string[],unknown:boolean}{
       else allergens.add(({groundnut:'peanut',milk:'dairy',prawn:'shellfish',shrimp:'shellfish',wheat:'gluten',soya:'soy','tree nut':'tree_nut'} as Record<string,string>)[v]??v)
       tail=tail.slice(item[0].length).trimStart()
       const separator=tail.match(/^(?:,\s*(?:(?:and|or)\s+)?|\/\s*|&\s*|(?:and|or)\s+)/i)
-      if(!separator)break
+      if(!separator){
+        // Adjacent known tags are still a list. An unrecognised adjacent
+        // ingredient is ambiguous; do not assume it is harmless.
+        if(known.test(tail))continue
+        if(/^[a-z]/i.test(tail)&&!boundary.test(tail)&&!/^(?:in (?:it|my|the)\b|at all\b|included\b|on top\b|from\b)/i.test(tail))unknown=true
+        break
+      }
       tail=tail.slice(separator[0].length).trimStart()
       if(!tail||boundary.test(tail))break
     }
@@ -71,7 +77,8 @@ export function unknownExclusion(text:string):boolean {
   // Unknown '-free' suffixes must not evade the same policy, including
   // when the user names an exact dish ID. 'Free of' is handled above.
   for(const m of text.matchAll(/\b([a-z][a-z_-]*(?: nuts?)?)[ -]free\b/gi)){
-    if(!known.test(m[1]))return true
+    const match=m[1].match(known)
+    if(!match||match[0].length!==m[1].length)return true
   }
   return exclusionList(text).unknown
 }
