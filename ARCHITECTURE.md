@@ -8,7 +8,7 @@ flowchart LR
   Chat -->|SDK client over loopback HTTP| MCP[POST /mcp]
   External[Assistant or Inspector] -->|per-request bearer| MCP
   MCP --> Commerce[Commerce services]
-  UI -->|profile, read cart, SSE| REST[REST API]
+  UI -->|profile, manual browse/cart, history, SSE| REST[REST API]
   REST --> Commerce
   Commerce --> DB[(PostgreSQL)]
   Worker[Simulator] --> DB
@@ -49,7 +49,7 @@ Each credential has separate in-memory consent state. Only an isolated yes or th
 - Users own one profile and expiring credentials. Passwords use Argon2id. Demo accounts expire after 24 hours. PostgreSQL stores credential digests.
 - Restaurant and dish IDs remain organizer IDs. Prices use integer paise. Delivery estimates use coordinates or city centers. The seed checks ZIP integrity and JSON/CSV parity.
 - Each owner has one versioned cart with JSON lines, limits and a possible approved budget. Request keys deduplicate exact retries. Preview records bind snapshots to cart and profile revisions. A unique preview reference prevents duplicate orders.
-- Placement writes the order snapshot and initial event and clears the basket atomically. Due timestamps drive the simulator after restart. Order locks serialize cancellation and advancement. Browser tracking uses SSE and falls back to polling.
+- Placement writes the order snapshot and initial event and clears the basket atomically. Due timestamps drive the simulator after restart. Order locks serialize cancellation and advancement. Browser tracking uses SSE, with an owner-scoped status read as a fallback. Order history restores the latest order after a reload.
 
 ## Trade-offs
 
@@ -78,3 +78,10 @@ Hinglish uses explicit bounded phrase substitutions and a separate exact-affirma
 Time-of-day and weather rank the already-filtered shortlist, never generate new SKUs. Weather uses a fixed city coordinate, a bounded cache with a short timeout, no address or user identifier, and a transparent time-of-day fallback.
 
 Migration 006 adds group_orders and group_lines. Invite secrets are random 256-bit strings with only their SHA-256 digests persisted. The link fragment does not travel in HTTP URLs; the guest sends it in a request body, scoped to guest menu and contribution only. The server locks the group row and host profile for additions/import, validates host preferences and all declared group restrictions, revalidates catalogue and shared cap, bounds contribution count, and supports safe duplicate request IDs. A host-authenticated transaction imports into an empty cart, carries the strictest diet and union of allergens into existing cart constraints, increments cart version and closes the group. There is no group placement endpoint. The ordinary preview and fresh explicit confirmation remain mandatory. Expired groups are cleaned up; guest mode exposes no addresses, credentials or order histories. Group diet is intentionally group-wide, not independently assigned orders, and an invite holder could fill the shared budget, so share only with trusted people.
+
+
+## Storefront and preference memory
+
+The React shell uses four fragment-addressable views: Browse (default), Genie, Basket and Orders. Their state is shared by one authenticated client hook. Navigation is history-aware; the private group-invite fragment remains separate. Browse offers actual eligible restaurants/dishes, search, price/diet/cuisine/rating/ETA filters and direct basket edits using the existing REST cart endpoint, version and request ID. It never calls the model or automatically creates a preview. In Basket, Review order invokes the same MCP-backed chat checkout; explicit fresh confirmation and the high-value challenge are unchanged. Manual cart edits invalidate the client approval handle and change the server cart version; old preview tokens cannot place a changed basket.
+
+GET /api/orders returns at most 20 orders for the authenticated owner, excluding address and coordinates, and advances overdue simulator states. Orders restores the most recent order and follows its owner-only SSE stream; older order summaries appear separately. Cancellation uses the existing early cancellation API after an explicit button confirmation. The explicit "my usual" Genie request reads the owner's recent delivered history, counts previously ordered dish IDs, checks the current city's menu and active cart restrictions via the MCP tools, and returns a selectable suggestion only. It does not call Gemini, add to the cart, or order. Subsequent Add and checkout use the unchanged checked MCP flow. No new MCP tools, schema migrations, API keys or provider services are required for this extension.

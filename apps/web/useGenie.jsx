@@ -36,14 +36,17 @@ export function useGenie() {
   const [preview, setPreview] = useState(null)
   const [approval, setApproval] = useState(null)
   const [order, setOrder] = useState(null)
+  const [orders, setOrders] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [accountMode, setAccountMode] = useState('signup')
-  const [filters, setFiltersState] = useState({ cuisine: '', diet: '', max_eta: '', max_price: '' })
+  const [filters, setFiltersState] = useState({ cuisine: '', diet: '', max_eta: '', max_price: '', min_rating: '' })
   const [catalogue, setCatalogue] = useState({ restaurants: [], dishes: [], loading: false, error: '' })
   const orderStream = useRef(null)
   const catalogueRevision = useRef(0)
   const orderRef = useRef(null)
+  const manualLock = useRef(false)
+  const [cartNotice, setCartNotice] = useState('')
 
   const addMessage = useCallback((text, kind = 'genie') => {
     const item = { id: crypto.randomUUID(), text: String(text), kind }
@@ -64,22 +67,13 @@ export function useGenie() {
     }
     const selected = { ...filters, ...overrides }
     const params = new URLSearchParams()
-    for (const key of ['cuisine', 'diet', 'max_eta', 'max_price']) if (selected[key]) params.set(key, selected[key])
+    for (const key of ['cuisine', 'diet', 'max_eta', 'max_price', 'min_rating']) if (selected[key]) params.set(key, selected[key])
     setCatalogue(current => ({ ...current, loading: true, error: '' }))
     try {
       const result = await request(`/api/restaurants?${params}`)
       if (ticket !== catalogueRevision.current) return
       const dishes = result.restaurants.flatMap(restaurant => restaurant.dishes.map(dish => ({ ...dish, restaurant: restaurant.name })))
-      const picks = []
-      for (const [art, pattern] of [['dosa', /dosa/i], ['rice', /biryani|rice/i], ['sweet', /gulab jamun/i]]) {
-        const dish = dishes.find(item => pattern.test(item.name))
-        if (dish) picks.push({ ...dish, art })
-      }
-      for (const dish of dishes) {
-        if (picks.length >= 3) break
-        if (!picks.some(item => item.dish_id === dish.dish_id)) picks.push(dish)
-      }
-      setCatalogue({ restaurants: result.restaurants, dishes: picks, loading: false, error: '' })
+      setCatalogue({ restaurants: result.restaurants, dishes, loading: false, error: '' })
     } catch (cause) {
       if (ticket === catalogueRevision.current) setCatalogue({ restaurants: [], dishes: [], loading: false, error: cause.message || 'Menu unavailable.' })
     }
@@ -194,7 +188,7 @@ export function useGenie() {
     setOptions(done.options ?? [])
     const nextOrder = done.order ?? done.outcome?.order
     if (nextOrder?.order_id || nextOrder?.id) {
-      const value = { order_id: nextOrder.order_id ?? nextOrder.id, status: nextOrder.status }
+      const value = { ...nextOrder, order_id: nextOrder.order_id ?? nextOrder.id, status: nextOrder.status }
       orderRef.current = value
       setOrder(value)
       void followOrder(value.order_id)
@@ -207,9 +201,9 @@ export function useGenie() {
 
   const sendChat = useCallback(async text => {
     const message = String(text ?? '').trim()
-    if (!message || busy) return false
+    if (!message || busy || manualLock.current) return false
     if (!profile) { setError('Start a private demo or sign in to chat with Genie.'); return false }
-    setBusy(true); setError(''); setTrace([]); setPreview(null); setOptions([])
+    setBusy(true); setError(''); setCartNotice(''); setTrace([]); setPreview(null); setOptions([])
     addMessage(message, 'you')
     setTrace([{ id: crypto.randomUUID(), name: 'Genie is thinking', detail: '' }])
     let replyId = null
@@ -250,6 +244,61 @@ export function useGenie() {
     } finally { setBusy(false) }
   }, [addMessage, approval, applyDone, busy, profile, refreshCart])
 
+  // Manual shopping uses the same authenticated, guarded commerce service without
+  // any LLM call or automatic preview. All edits invalidate a pending approval.
+  const changeCart = useCallback(async (dish_id, operation, quantity) => {
+    if (!profile || busy || manualLock.current) return false
+    manualLock.current = true
+    setBusy(true); setError(''); setCartNotice(''); setApproval(null); setPreview(null); setOptions([])
+    try {
+      const next = await request('/api/cart', jsonOptions('POST', {
+        dish_id, operation, ...(quantity ? {quantity} : {}),
+        expected_version: cart.version, request_id: crypto.randomUUID(),
+      }))
+      setCart(next)
+      setCartNotice(operation === 'remove' ? 'Removed from basket.' : operation === 'add' ? 'Added to basket.' : 'Basket updated.')
+      return true
+    } catch (cause) {
+      setError(cause.message); await refreshCart(); return false
+    } finally { manualLock.current = false; setBusy(false) }
+  }, [profile, busy, cart.version, refreshCart])
+
+  const cancelOrder = useCallback(async () => {
+    if (!profile || !order || busy || manualLock.current) return false
+    manualLock.current = true; setBusy(true); setError('')
+    try {
+      const next = await request('/api/orders/'+encodeURIComponent(order.order_id)+'/cancel',jsonOptions('POST',{}))
+      setOrder(next); orderRef.current = null; orderStream.current?.abort()
+      addMessage('Order cancelled', 'notice')
+      return true
+    } catch (cause) {
+      setError(cause.message); return false
+    } finally { manualLock.current = false; setBusy(false) }
+  }, [profile, order, busy, addMessage])
+
+  // History belongs to the authenticated profile. Revalidate the most
+  // recent order directly and reconnect its stream after sign-in or reload.
+  useEffect(() => {
+    if (!profile?.id) return
+    let alive = true
+    ;(async () => {
+      try {
+        const {orders: list} = await request('/api/orders')
+        if (!alive) return
+        setOrders(list)
+        const id = list[0]?.order_id
+        if (!id || orderRef.current) return
+        const value = await request('/api/orders/'+encodeURIComponent(id))
+        if (!alive || orderRef.current) return
+        setOrder(current=>current?.order_id===id&&current.status===value.status?current:value)
+        if (!['CANCELLED','DELIVERED'].includes(value.status)) {
+          orderRef.current = value; void followOrder(id)
+        }
+      } catch { /* ordering still works when optional history is unavailable */ }
+    })()
+    return () => { alive = false }
+  }, [profile?.id, order?.order_id, order?.status, followOrder])
+
   const signOut = useCallback(async () => {
     setBusy(true)
     try {
@@ -262,17 +311,17 @@ export function useGenie() {
     } finally { setBusy(false) }
     orderStream.current?.abort()
     sessionStorage.removeItem('twiggy-demo-token')
-    for(const key of Object.keys(sessionStorage))if(key.startsWith('twiggy-group:'))sessionStorage.removeItem(key)
+    for(const key of Object.keys(sessionStorage))if(key.startsWith('twiggy-group:')||key.startsWith('twiggy-last-order:'))sessionStorage.removeItem(key)
     orderRef.current = null
-    setError(''); setAccountMode('signup'); setFiltersState({ cuisine: '', diet: '', max_eta: '', max_price: '' })
-    setProfile(null); setCart(emptyCart); setMessages([]); setTrace([]); setOptions([]); setPreview(null); setApproval(null); setOrder(null)
+    setError(''); setCartNotice(''); setAccountMode('signup'); setFiltersState({ cuisine: '', diet: '', max_eta: '', max_price: '', min_rating: '' })
+    setProfile(null); setCart(emptyCart); setMessages([]); setTrace([]); setOptions([]); setPreview(null); setApproval(null); setOrder(null); setOrders([])
   }, [])
 
   const clearError = useCallback(() => setError(''), [])
 
   return {
-    profile, cart, messages, trace, options, preview, approval, order, busy, error, accountMode,
-    catalogue, filters, setFilters, sendChat, startDemo, submitAccount, saveProfile,
+    profile, cart, messages, trace, options, preview, approval, order, orders, busy, error, accountMode,
+    catalogue, filters, setFilters, sendChat, changeCart, cancelOrder, cartNotice, startDemo, submitAccount, saveProfile,
     toggleAccountMode, signOut, refreshCart, refreshCatalogue, clearError,
   }
 }

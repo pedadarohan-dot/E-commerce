@@ -1,5 +1,6 @@
 import type { Pool,PoolClient } from 'pg'
 import { owned, requireThat } from './catalog.js'
+import { readWithRetry } from './connect.js'
 
 const transitions = {
   PLACED:['ACCEPTED',30],
@@ -48,6 +49,20 @@ export function track(pool:Pool,id:string,orderId:string,cancel=false,at?:Date) 
     const events=await db.query('SELECT sequence,status,occurred_at FROM order_events WHERE order_id=$1 ORDER BY sequence',[orderId])
     return {...rows[0],events:events.rows}
   })
+}
+
+// Private, bounded order history; no delivery address, precise coordinates or
+// credentials are returned. Owner is always derived from authenticated identity.
+export async function recentOrders(pool:Pool,id:string,deliveredOnly=false) {
+  await tick(pool,undefined,id)
+  const {rows}=await readWithRetry(()=>pool.query<{
+    order_id:string,status:string,placed_at:Date,
+    summary:{city:string,restaurant:string,restaurant_id:string,total:number,eta_minutes:number,lines:{dish_id:string,name:string,quantity:number,price:number}[]}
+  }>(`SELECT id AS order_id,status,placed_at,
+    snapshot - 'address' - 'latitude' - 'longitude' AS summary
+    FROM orders WHERE user_id=$1 AND (NOT $2::boolean OR status='DELIVERED')
+    ORDER BY placed_at DESC LIMIT 20`,[id,deliveredOnly]))
+  return rows
 }
 
 export function simulate(pool:Pool) {

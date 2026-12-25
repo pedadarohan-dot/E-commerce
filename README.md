@@ -1,8 +1,8 @@
 # Twiggy Genie · Conversational food ordering
 
-[Architecture](ARCHITECTURE.md) · [MCP setup](docs/MCP.md) · [Evaluation evidence](evals/results.json) · [Approved plan](PLAN.md)
+[Architecture](ARCHITECTURE.md) · [MCP setup](docs/MCP.md) · [Evaluation evidence](evals/results.json) · [Approved plan](PLAN.md) · [Organizer checklist](docs/ACCEPTANCE.md)
 
-Genie streams an ordering conversation alongside an editable basket, actual tool calls and live order updates. All orders are simulated. Use synthetic data only. The browser agent and external clients use the same authenticated Streamable HTTP tools.
+Twiggy opens a dedicated restaurant storefront with search, filters, dishes and a manual basket. The separate Genie view streams an ordering conversation alongside the same editable basket, actual tool calls and live order updates. All orders are simulated. Use synthetic data only. The browser agent and external clients use the same authenticated Streamable HTTP tools.
 
 **Try the [live demo](https://twiggy-genie-production-2fdcad04.up.railway.app/)** or open [Genie locally](http://127.0.0.1:3100/). Open **Preferences**. Choose Bengaluru, vegetarian, peanut exclusion and ₹500. Select **Start demo** for a fresh 24-hour user. For a persistent test login enter a synthetic address, a unique email at example.test and a disposable password of 12–128 characters. Create an account and use **Sign in** with those details after logout. No shared credentials are published.
 
@@ -58,7 +58,7 @@ The same eight MCP tools and core checkout contract are unchanged. These are opt
 | --- | --- |
 | Hinglish | Mujhe spicy dosa chahiye 300 rupaye se kam, 30 min mein, moongfali nahi, veg hoon; "do kar do" changes quantity; an exact "haan" is valid only for the current preview. |
 | Voice (in and out) | Tap Speak; review the editable transcript and press Ask. Read reply plays the latest message on demand. |
-| Group ordering | Sign in or start a demo, open Order together, select an open restaurant and a shared budget, and copy the expiring invite. Open it in another browser to add items with dietary exclusions. Refresh/import on the host, then explicitly review and confirm. |
+| Group ordering | Sign in or start a demo, open the Basket tab, then Order together, select an open restaurant and a shared budget, and copy the expiring invite. Open it in another browser to add items with dietary exclusions. Refresh/import on the host, then explicitly review and confirm. |
 | Time/weather suggestions | Try Suggest something for now or Suggest something for the current weather, optionally with a budget. The agent ranks only eligible catalogue dishes. |
 
 The bounded Hinglish mapping handles the demonstrated Romanized phrases and a limited Devanagari vocabulary. It is not unrestricted language translation. Unresolved exclusions ask for clarification. Browser speech is optional and may use your browser's recognition service; no audio is stored by Twiggy Genie and no paid speech API is used. Recognition depends on browser, network, locale and microphone permission; typing always works. Speech events are tested with a simulated recognizer, not a claim of accuracy on every microphone. The user must deliberately submit the transcript; voice does not automatically send or confirm anything.
@@ -73,7 +73,9 @@ Time suggestions use time of day in IST; weather requests use only the public ci
 
 **Database wake resilience:** A subsequent hosted user test returned HTTP 500 on chat and the basket read while Railway PostgreSQL was restarting. The database reported ready seconds later, and the next request succeeded. Bounded retries now cover transient connection acquisition before transactions and standalone authentication/profile reads, with backoff of 0.5, 1.5 and 3 seconds. No order, cart mutation, or transaction is automatically replayed. If a wake longer than that retry window still fails, the API reports temporary unavailability instead of encouraging a blind duplicate order. Regression tests inject the restart error into authentication and verify a single cart addition and valid preview. The Day 5 evaluation above predates this resilience change and is preserved.
 
-**Final interface refinement:** [Design notes and references](docs/UI_DESIGN.md). The interface prioritizes the meal request and catalogue, with restrained glass and plain-language controls. It does not alter the evaluated commerce or agent logic.
+**Storefront regression, Dec 25:** The complete original 40-case deterministic suite was rerun after introducing the separate shopping views and explicit delivered-history suggestion. [34/40 passed, zero measured violations, 3.975 mean MCP calls, 319.1 ms mean, 659 ms p95, local model cost $0](evals/results.storefront.local.json). The same six supplied-catalogue limitations remain. The previous live Gemini report is retained separately rather than claiming a new hosted evaluation.
+
+**Final interface refinement:** [Design notes and references](docs/UI_DESIGN.md). The interface separates Browse, Genie, Basket and Orders. Browse provides restaurant-specific menus, search, filters, sorting and manual Add without a model call. The same authenticated versioned cart is shared across pages, and checkout still requires the existing preview and explicit consent. Orders includes live status, owner-only history and early cancellation. Mobile uses a compact glass navigation dock; transitions respect reduced-motion preferences. Preference memory is an explicit opt-in query using delivered order history, revalidated against the current catalogue. No past item is automatically added.
 
 To write a separate local report while preserving earlier scores, set `TWIGGY_EVAL_OUT=evals/results.day5.local.json` when running the evaluator in local mode against a healthy disposable instance. For Day 5, Rohan directed the Dot assistant to implement the bonuses without another Codex run; the Dot wrote and reviewed the code, ran the regression and browser checks, and documented the limitations. Rohan chooses the project direction and is responsible for explaining the AI-assisted implementation and personally submitting it.
 

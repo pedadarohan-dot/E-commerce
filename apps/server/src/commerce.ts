@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import type { Pool } from 'pg'
 import { z, ZodError } from 'zod'
-import { track } from '../../../packages/commerce/src/lifecycle.js'
+import { recentOrders, track } from '../../../packages/commerce/src/lifecycle.js'
 import { authenticate } from './identity.js'
 import { place, placement, preview, previewInput } from '../../../packages/commerce/src/checkout.js'
 import { change, mutate, viewCart } from '../../../packages/commerce/src/cart.js'
@@ -14,6 +14,9 @@ export function commerce(pool:Pool) {
     if (!user) throw new Rejection('AUTH','Sign in again.',401)
     res.locals.owner = user.id
     next()
+  })
+  api.get('/orders',async(_req,res)=>{
+    res.json({orders:await recentOrders(pool,res.locals.owner)})
   })
   api.get('/orders/:id',async(req,res)=>{
     res.json(await track(pool,res.locals.owner,z.uuid().parse(req.params.id)))

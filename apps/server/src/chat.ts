@@ -9,6 +9,7 @@ import { normalizeHinglish, unresolvedHinglish, explicitApproval, isHinglish, un
 import { withTools, ToolError } from './bridge.js'
 import { choose } from './choose.js'
 import { contextualRequest, suggestContext } from './contextual.js'
+import { recentOrders } from '../../../packages/commerce/src/lifecycle.js'
 
 type State={touched:number,order?:string,pending?:{approval:string,confirmation_id:string,challenge_response?:string}}
 const conversations=new Map<string,State>()
@@ -86,6 +87,28 @@ export function chat(pool:Pool):RequestHandler{
           if(/^no\b|^never mind|^stop\b/i.test(text) && !/^no (peanut|dairy|soy|egg|gluten|shellfish|tree nut)/i.test(text))
             return reply('info','Approval cleared. Nothing was ordered.')
           if(/^(?:yes|haan|han|ha|ji haan)\b/i.test(text))return reply('clarify','Approval cleared. What change should I make before you confirm?')
+          // Explicit preference-memory intent only. History is owner-scoped and
+          // no saved dish is added automatically; current eligibility is rechecked
+          // by the same MCP menu and add tools as any new selection.
+          const usual=text.match(/^(?:(?:what(?: is|'s)|show|suggest|find) )?(?:my )?usual(?: from (.+?))?[?!.]?$/i)
+          if(usual){
+            const history=await recentOrders(pool,actor.id,true)
+            const matching=history.filter(o=>o.summary.city===cart.city&&(!usual[1]||o.summary.restaurant.toLowerCase().includes(usual[1].toLowerCase())))
+            if(!matching.length)return reply('clarify','I have no delivered order history for that choice. What dish or cuisine would you like?')
+            const counts=new Map<string,{dish_id:string,restaurant_id:string,restaurant:string,count:number}>()
+            for(const order of matching)for(const line of order.summary.lines){
+              const found=counts.get(line.dish_id)
+              if(found)found.count++
+              else counts.set(line.dish_id,{dish_id:line.dish_id,restaurant_id:order.summary.restaurant_id,restaurant:order.summary.restaurant,count:1})
+            }
+            for(const item of [...counts.values()].sort((a,b)=>b.count-a.count).slice(0,8)){
+              if(cart.restaurant_id&&cart.restaurant_id!==item.restaurant_id)continue
+              const menu=await call('get_menu',{restaurant_id:item.restaurant_id,diet:cart.constraints.diet,allergens:cart.constraints.allergens,max_eta:cart.constraints.max_eta})
+              const dish=menu.restaurants[0]?.dishes.find(d=>d.dish_id===item.dish_id&&d.eligible&&d.price+cart.total<=cart.budget)
+              if(dish)return reply('info',`You previously ordered ${dish.name} from ${item.restaurant}${item.count>1?' more than once':''}. Would you like to add one today? Select the dish below. Nothing has been added.`,{options:[dish]})
+            }
+            return reply('clarify','Your previous dishes do not fit your current basket or preferences. What else would you like?')
+          }
           const contextual=contextualRequest(text)
           const parsedIntent=parseIntent(contextual?contextual.rest:text)
           if(contextual&&contextual.rest&&!["search","clarify"].includes(parsedIntent.action))return reply("clarify","Do you want a meal suggestion or a cart change?")

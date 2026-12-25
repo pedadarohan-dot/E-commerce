@@ -23,6 +23,7 @@ try{
   let chatCalls=0
   page.on('request',r=>{if(r.url().endsWith('/api/chat'))chatCalls++})
   await page.goto(origin)
+  await page.locator('#nav-genie').click()
   await page.locator('#voice-input').click()
   await page.locator('#chat-input').waitFor()
   await page.waitForFunction(()=>document.getElementById('chat-input').value==='Mujhe dosa chahiye')
@@ -32,6 +33,7 @@ try{
   await page.locator('[name=budget]').fill('1000')
   await page.locator('[name=allergens]').fill('peanut')
   await page.locator('#demo-start').click()
+  await page.locator('#nav-basket').click()
   await page.getByRole('button',{name:/order together/i}).click()
   await page.locator('.group-panel select').locator('option[value="R001"]').waitFor({state:'attached'})
   await page.locator('.group-panel select').selectOption('R001')
@@ -66,6 +68,7 @@ try{
   assert.equal(await page.locator('#order-status').count(),0)
   assert.equal(await page.locator('#cart-total').innerText(),'\u20b9343')
   const beforeRead=chatCalls
+  await page.locator('#nav-genie').click()
   await page.locator('#voice-output').click()
   await page.waitForFunction(()=>Boolean(window.__spoken))
   assert.equal(chatCalls,beforeRead)

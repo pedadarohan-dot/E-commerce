@@ -80,3 +80,42 @@ it('recovers from database wake during authentication without duplicating a cart
     mock.mockRestore()
   }finally{server.closeAllConnections();server.close();await pool.end()}
 },30000)
+
+it('keeps order history private and recommends a delivered usual without modifying the basket',async()=>{
+  const pool=new Pool({connectionString:process.env.DATABASE_URL})
+  const server=createApp(pool).listen(0,'127.0.0.1')
+  try{
+    await once(server,'listening')
+    expect((await pool.query('SELECT current_database() AS db')).rows[0].db).toBe('twiggy_test')
+    const base='http://127.0.0.1:'+(server.address() as AddressInfo).port+'/api'
+    const request=(path:string,token='',body?:object,method=body?'POST':'GET')=>fetch(base+path,{method,headers:{'content-type':'application/json',authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined})
+    const user=async()=> (await (await request('/eval/token','',{city:'Bengaluru',diet:'veg',allergens:['peanut'],budget:500})).json()).token
+    const a=await user(),b=await user()
+    expect((await request('/orders')).status).toBe(401)
+    expect((await request('/cart',a,{dish_id:'D0001'})).status).toBe(200)
+    const preview=await (await request('/orders/preview',a,{})).json()
+    const order=await (await request('/orders',a,{confirmation_id:preview.confirmation_id})).json()
+    await pool.query("UPDATE orders SET due_at=now()-interval '10 minutes' WHERE id=$1",[order.order_id])
+    const history=await (await request('/orders',a)).json()
+    expect(history.orders).toHaveLength(1)
+    expect(history.orders[0].status).toBe('DELIVERED')
+    expect(history.orders[0].summary).not.toHaveProperty('address')
+    expect(history.orders[0].summary).not.toHaveProperty('latitude')
+    expect((await (await request('/orders',b)).json()).orders).toHaveLength(0)
+    const turn=async(token:string,text:string)=>{
+      const res=await request('/chat',token,{text})
+      const events=(await res.text()).trim().split('\n').map(s=>JSON.parse(s))
+      return {events,done:events.at(-1)}
+    }
+    const mine=await turn(a,'my usual')
+    expect(mine.done.outcome).toBe('info')
+    expect(mine.done.options[0].dish_id).toBe('D0001')
+    expect(mine.done.cart.lines).toHaveLength(0)
+    expect(mine.done.preview).toBe(false)
+    expect(mine.events.filter(e=>e.type==='tool'&&['add_to_cart','place_order'].includes(e.name))).toHaveLength(0)
+    expect((await turn(b,'my usual')).done.outcome).toBe('clarify')
+    expect((await turn(a,'yes')).done.outcome).toBe('clarify')
+    await request('/profile',a,{budget:1},'PATCH')
+    expect((await turn(a,'my usual')).done.outcome).toBe('clarify')
+  }finally{server.closeAllConnections();server.close();await pool.end()}
+},30000)
