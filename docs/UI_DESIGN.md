@@ -28,3 +28,12 @@ Owner reference: [Parcha](https://parchabill.netlify.app/). The shorter spelling
 - Navigation remains four hash-addressable views with keyboard-operable tabs, visible focus, responsive placement, accessible labels and reduced-motion fallback. Checkout, model, commerce, MCP and guardrails are unchanged.
 
 Run `node tests/glass-chat.mjs` against a local synthetic instance for normal WebGL canvas readiness and actual moving active lens, compact trace disclosure and multiline input, plus the original responsive and guest/group/voice tests.
+
+
+## Cross-device visual system
+
+The December 25 design review applies one forest-green accent, warm neutral canvas, intentionally restrained glass controls and consistent page hierarchy across Browse, Genie, Basket, Orders and supporting dialogs. Desktop headers place navigation in a single row; tablets keep a centered navigation track, and phones retain the floating, keyboard-accessible bottom dock. Browse cards group identical dish names and retain all eligible exact offers in a responsive comparison sheet, not a native dropdown. No restaurant photography or invented menu facts are used. Order tracking and Browse use a matching compact dark-green surface.
+
+Genie keeps its welcome and prompt suggestions when only order-status notices arrive, instead of showing an empty conversation. Checkout uses compact quantity steppers and one subtotal/explicit review action. Delivery tracking separates real catalogue facts from the progress timeline. The group invitation, preferences and review controls retain the same behavior.
+
+Run `npm run build:web && node tests/experience-browser.mjs` for fixture-based, end-to-end UI coverage of all four routes at 320, 390, 540, 768, 1024 and 1440 CSS pixels plus 844×390 landscape; includes conversation, cart review/decline, group expansion and preferences. Run `node tests/offer-sheet-browser.mjs` for the responsive offer selector. `CHROME_EXECUTABLE`, `NO_WEBGL=1`, `TEST_WIDTH` and `SHOTS` can be used for controlled viewport and fallback verification. These fixture tests make no provider or live order calls. The existing backend, MCP and evaluation checks remain separate.

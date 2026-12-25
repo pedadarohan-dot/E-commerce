@@ -46,7 +46,7 @@ export function GroupHost({g}){
     catch{setNotice('Select and copy the invite link above.')}
   }
   return <section className="group-panel">
-    <button type="button" className="group-heading" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><span><strong>Order together</strong></span><span aria-hidden="true">{expanded?'−':'+'}</span></button>
+    <button type="button" className="group-heading" aria-label="Order together" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><span><strong>Order together</strong><small>Invite friends to a shared basket.</small></span><span aria-hidden="true">{expanded?'−':'+'}</span></button>
     {expanded&&<div className="group-content">
       {!group?<form onSubmit={e=>{e.preventDefault();void run(async()=>{
         const result=await request('',{restaurant_id:selected,budget:Number(budget)},true)
