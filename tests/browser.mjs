@@ -57,7 +57,7 @@ try {
       assert.equal(await focusStyle(), 'solid')
     }
     await page.locator('#quick button').first().press('Enter')
-    assert.match(await input.inputValue(), /Spicy/)
+    assert.match(await input.inputValue(), /spicy/i)
     await input.clear()
     await page.locator('#profile-open').focus()
     await page.keyboard.press('Enter')
@@ -198,6 +198,8 @@ try {
         throw error
       }
       assert.match(await page.locator('#trace').textContent(), /preview_order/)
+      assert.equal(await page.locator('#trace').evaluate(el=>el.open),false)
+
       assert.ok((await page.locator('#cart-lines').innerText()).trim())
 
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/preview.png'})
@@ -205,6 +207,11 @@ try {
       await page.keyboard.press('Enter')
       await preview.waitFor({ state: 'hidden' })
       await page.getByText(/Approval cleared/).waitFor()
+      assert.equal(await page.locator('#trace').evaluate(el=>el.open),false)
+      await page.locator('#trace summary').click()
+      await page.locator('#trace .activity-step').first().waitFor()
+      assert.ok(await page.locator('#trace code').count()>0)
+      await page.locator('#trace summary').click()
       assert.equal(await page.locator('#order-status').count(),0)
       const total = await page.locator('#cart-total').innerText()
       await input.fill('make it two')

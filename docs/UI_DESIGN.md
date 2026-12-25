@@ -16,3 +16,15 @@ The final design pass makes the conversation the primary action and the catalogu
 - [Emil Kowalski: Design Engineering](https://github.com/emilkowalski/skills/blob/main/skills/emil-design-eng/SKILL.md), for short deliberate transitions and reduced motion.
 - [Swiggy add-dish flow](https://mobbin.com/explore/flows/5b80a85e-49f1-4b55-801c-619bdc7e1f8f), [DoorDash menu](https://mobbin.com/explore/screens/1109894d-6a48-4de6-aced-3fa9a2d302d7), [Wolt order summary](https://mobbin.com/explore/screens/476f122e-f081-4448-b70d-485f436b5d85), as interaction references, not copied screens.
 - [Figtree](https://github.com/google/fonts/tree/main/ofl/figtree), self-hosted with its license.
+
+
+## December 25 conversation-first liquid glass refinement
+
+Owner reference: [Parcha](https://parchabill.netlify.app/). The shorter spelling returns 404; inspected the working public onboarding, desktop navigation, mobile bottom dock and glass control surfaces, plus the owner's existing Ask-view design screenshots. The salient details are a tactile refractive rim, clear rounded controls with a traveling selected lens and an uncluttered bottom composer. Twiggy keeps its own green palette and the required live basket.
+
+- Real existing Bilal Gürşen WebGL glass kit now powers the navigation track, traveling GlassLens, primary actions, selected header/voice controls and the floating composer, with a solid/frosted fallback. Avoid a WebGL canvas on every product tile.
+- The Genie interface is now a conversation-first chat workspace: centered empty-state suggestions, separate user and assistant messages, controlled scroll, multiline editor (Enter sends, Shift+Enter adds a line), voice draft/read-back actions, compact mobile basket shortcut and live side cart retained.
+- Tool traces are required evidence, not removed. A readable compact Activity summary is collapsed by default; expanding it shows actual authenticated tool names and results. No internal reasoning is displayed.
+- Navigation remains four hash-addressable views with keyboard-operable tabs, visible focus, responsive placement, accessible labels and reduced-motion fallback. Checkout, model, commerce, MCP and guardrails are unchanged.
+
+Run `node tests/glass-chat.mjs` against a local synthetic instance for normal WebGL canvas readiness and actual moving active lens, compact trace disclosure and multiline input, plus the original responsive and guest/group/voice tests.

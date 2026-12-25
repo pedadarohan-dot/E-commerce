@@ -10,7 +10,7 @@ The organizer's mandatory external contract is unchanged by the shopping redesig
 | M4 Genie | Same tools over loopback MCP; multi-turn quantity/swap, clarification and fresh preview/yes. Agent gets a dedicated page with live basket. |
 | M5 Code guardrails | Test diet, allergens, budget, multiple restaurants, prompt injection, invalid/stale/foreign/expired approval and second approval over INR 2,000. Storefront direct cart edits are guarded by the same service. |
 | M6 Evals | 40 original supplied cases run end-to-end; 34/40 [storefront local rerun](../evals/results.storefront.local.json) and 34/40 recorded live Gemini, zero measured violations. Reports include calls and latency. Cost is zero in local mode; live model cost was not metered by runner, free-tier configuration verified. Six catalogue mismatch cases retained. |
-| G1 Streaming and trace | Browser agent renders streamed text, real tool events and preview. |
+| G1 Streaming and trace | Browser agent renders streamed text, a collapsed expandable actual tool trace and preview. Dedicated chat/composer and real glass navigation preserve the live cart. |
 | G2 Preference memory | Explicit "my usual" reads delivered history, authenticates owner, checks current compatible menu, suggests without editing/placing; regression test checks isolation, empty cart and budget refusal. |
 | G3 Live tracking | SSE updates the current order and pushes status messages into Genie; Orders route restores private history after reload. |
 | Bonus: Hinglish | Bounded Romanized Hindi/limited Devanagari, explicit approval tests; recorded live Hinglish run. |

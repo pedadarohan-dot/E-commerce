@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client'
 import {GlassButton} from '@/components/liquid-glass/glass-button'
 import {Button} from './ui'
 import {GlassSurfaceProvider} from '@/components/liquid-glass/glass-surface'
-import {GlassInput} from '@/components/liquid-glass/glass-input'
+import {GlassLayer} from '@/components/liquid-glass/glass-layer'
 import {GlassDialog, GlassDialogContent, GlassDialogTitle, GlassDialogDescription, GlassDialogFooter, GlassDialogClose} from '@/components/liquid-glass/glass-dialog'
 import {GlassToaster, toast} from '@/components/liquid-glass/glass-toast'
 import {useGenie} from './useGenie'
@@ -15,7 +15,6 @@ import './style.css'
 const money=n=>'₹'+Number(n??0).toLocaleString('en-IN')
 const cities=['Bengaluru','Mumbai','Delhi','Hyderabad','Chennai','Pune']
 const diets={veg:'Vegetarian',jain:'Jain',eggetarian:'Eggetarian',nonveg:'Non-vegetarian'}
-const choices=['Spicy under ₹300','Lunch in 30 min','Jain lunch']
 const linesOf=c=>c?.lines??c?.items??[]
 const priceOf=c=>money(c?.total??c?.subtotal??c?.total_rupees)
 const nameOf=l=>l.name??l.dish_name??l.dish_id
@@ -152,16 +151,81 @@ function VoiceControls({draft,busy,lastReply}){
   }
   return <div className="voice-controls">
     <div className="voice-actions">
-      {Speech?<><Button type="button" id="voice-input" disabled={busy} aria-pressed={listening} onClick={record}>
+      {Speech?<><Button type="button" id="voice-input" glass disabled={busy} aria-pressed={listening} onClick={record}>
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/></svg>{listening?'Stop':'Speak'}</Button>
-      <select aria-label="Speech language" value={language} disabled={listening} onChange={e=>setLanguage(e.target.value)}><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option></select></>:<small>Voice input unavailable here. Type instead.</small>}
-      {canSpeak&&lastReply&&<Button type="button" id="voice-output" disabled={busy||listening} aria-pressed={speaking} onClick={speak}>{speaking?'Stop reading':'Read reply'}</Button>}
+      <select aria-label="Speech language" value={language} disabled={listening} onChange={e=>setLanguage(e.target.value)}><option value="en-IN">English</option><option value="hi-IN">Hindi</option></select></>:<small>Voice input unavailable here. Type instead.</small>}
+      {canSpeak&&lastReply&&<Button type="button" id="voice-output" glass disabled={busy||listening} aria-pressed={speaking} onClick={speak}>{speaking?'Stop reading':'Read reply'}</Button>}
     </div>
-    {Speech&&<small>Speech may be processed by your browser. Review the transcript before sending.</small>}
+    {Speech&&<small className="speech-privacy">Browser speech · review before sending.</small>}
     <small role="status">{status}</small>
   </div>
 }
 
+const toolLabels={
+  'Genie is thinking':'Preparing your request',
+  search_restaurants:'Finding compatible restaurants',
+  get_menu:'Checking the menu',
+  view_cart:'Checking your basket',
+  add_to_cart:'Updating the basket',
+  preview_order:'Preparing your review',
+  place_order:'Confirming the simulated order',
+  track_order:'Checking delivery status',
+  cancel_order:'Cancelling your order',
+}
+function Trace({trace,busy}){
+  if(!trace.length)return null
+  const latest=toolLabels[trace.at(-1)?.name]??'Checking your request'
+  return <details id="trace" className="agent-activity">
+    <summary><span className={busy?'activity-dot live':'activity-dot'} aria-hidden="true"/><span>{busy?latest:'Activity · '+trace.length+' step'+(trace.length===1?'':'s')}</span><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <div className="activity-steps">{trace.map(t=><div className="activity-step" key={t.id}><Icon name="check"/><div><strong>{toolLabels[t.name]??t.name}</strong><small><code>{t.name}</code>{t.detail?' · '+t.detail:''}</small></div></div>)}</div>
+  </details>
+}
+function GenieMark({large=false}){
+  return <span className={large?'genie-mark large':'genie-mark'} aria-hidden="true">
+    <svg viewBox="0 0 44 44" fill="none"><path d="M22 4c.8 11.6 6.4 17.4 18 18-11.6.6-17.2 6.4-18 18-.8-11.6-6.4-17.4-18-18C15.6 21.4 21.2 15.6 22 4Z" fill="currentColor"/><path d="M35 4v8M31 8h8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"/></svg>
+  </span>
+}
+function ChatExperience({g,text,setText,draft,submit,history,navigate,open}){
+  const input=useRef(null)
+  const hasMessages=g.messages.length>0
+  useEffect(()=>{
+    const e=input.current
+    if(!e)return
+    e.style.height='auto'
+    e.style.height=Math.min(e.scrollHeight,112)+'px'
+  },[text])
+  const promptRows=[
+    ['Spicy under \u20b9300','Find me a spicy dish under 300, no peanuts, vegetarian'],
+    ['Lunch in 30 min','Find a vegetarian lunch in 30 minutes'],
+    ['Jain lunch','Find a Jain lunch under 400'],
+    ['Try Hinglish','Mujhe spicy dosa chahiye 300 rupaye se kam, 30 min mein, moongfali nahi, veg hoon'],
+    ['Time of day','Suggest something for now'],
+    ['Current weather','Suggest something for the current weather'],
+    ...(g.orders.some(o=>o.status==='DELIVERED')?[['My usual','my usual']]:[])
+  ]
+  return <section className={`genie-chat ${hasMessages?'has-messages':'empty-chat'}`} aria-label="Genie AI chat">
+    <div className="genie-toolbar"><div className="genie-identity"><GenieMark/><div><strong>Genie</strong><small>{g.profile?'Food concierge · '+g.profile.city:'Your food concierge'}</small></div></div><button className="mini-cart" onClick={()=>navigate('basket')} aria-label={'Open basket, '+priceOf(g.cart)}><Icon name="basket"/><strong>{priceOf(g.cart)}</strong></button></div>
+    <div className="genie-scroll" ref={history}>
+      {!hasMessages&&<div className="genie-welcome">
+        <GenieMark large/>
+        <h1>What are you craving?</h1>
+        <p>Tell me what sounds good. I'll find dishes that fit your taste, budget and delivery time.</p>
+        <div id="quick" className="genie-suggestions" aria-label="Try a request">{promptRows.map(([label,prompt])=><button type="button" key={label} onClick={()=>draft(prompt)}>{label}<Icon name="arrow"/></button>)}</div>
+      </div>}
+      <div id="messages" role="log" aria-label="Conversation">{g.messages.map(m=>m.kind==='you'?<article key={m.id} className="chat-turn human-turn"><span className="sr-only">You</span><p className="you">{m.text}</p></article>:m.kind==='notice'?<p className="notice" key={m.id}><Icon name="check"/>{m.text}</p>:<article key={m.id} className="chat-turn assistant-turn"><div className="assistant-identity"><GenieMark/><span>Genie</span></div><p className="genie">{m.text}{m.text.includes("Weather: Open-Meteo.")&&<small><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather source</a></small>}</p></article>)}</div>
+      <Trace trace={g.trace} busy={g.busy}/>
+      {g.options.length>0&&<div className="chat-options" aria-label="Suggested dishes">{g.options.map(o=><button className="option" key={o.dish_id} disabled={g.busy} onClick={()=>g.sendChat("add "+o.dish_id)}><span>{o.name}</span><small>{o.eta_minutes} min</small><strong>{money(o.price)} <span aria-hidden="true">+</span></strong></button>)}</div>}
+    </div>
+    <div className="genie-composer-zone"><form id="chat-form" className="genie-composer" onSubmit={submit} data-glass-host="">
+      <GlassLayer surface="liquid" tint={.84} blur={13} optics={{rimShine:.7,borderAlpha:.3}} swell={false} pull={false}/>
+      <div className="composer-field"><textarea ref={input} id="chat-input" rows="1" maxLength={600} aria-label="Message Genie" placeholder="Message Genie..." value={text} onChange={e=>setText(e.target.value)} disabled={g.busy} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(!g.busy)e.currentTarget.form.requestSubmit()}}}/>{text&&!g.busy&&<button type="button" className="clear-draft" aria-label="Clear request" onClick={()=>{setText('');input.current?.focus()}}>×</button>}</div>
+      <div className="composer-toolbar">
+        <VoiceControls draft={draft} busy={g.busy} lastReply={g.messages.filter(m=>m.kind==="genie").at(-1)?.text}/>
+        <GlassButton id="send" size="lg" type="submit" disabled={g.busy||!text.trim()} material="tinted" className="send-glass bg-[#143d2f] text-white !rounded-full" pull={false}><span>{g.busy?"Wait":"Ask"}</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></GlassButton>
+      </div>
+    </form><div className="composer-caption"><span>Nothing is ordered until you confirm.</span>{!g.profile&&<button className="link" onClick={open}>Set preferences</button>}</div></div>
+  </section>
+}
 const pageFromHash=()=>['browse','genie','basket','orders'].includes(window.location.hash.slice(1))?window.location.hash.slice(1):'browse'
 function App(){
   useFocusMode()
@@ -201,35 +265,26 @@ function App(){
   useEffect(()=>{
     if(g.profile&&queued&&!prefs){void g.sendChat(queued);queue('');setText('')}
   },[g.profile,prefs,queued])
-  useEffect(()=>{if(history.current)history.current.scrollTop=history.current.scrollHeight},[g.messages,page])
+  useEffect(()=>{if(history.current)history.current.scrollTop=history.current.scrollHeight},[g.messages,g.trace,g.options,page])
+  useEffect(()=>{
+    const header=document.querySelector('.app-header')
+    const measure=()=>{if(header)document.documentElement.style.setProperty('--twiggy-header',header.getBoundingClientRect().height+'px')}
+    measure();const observer=window.ResizeObserver?new window.ResizeObserver(measure):null;if(header)observer?.observe(header)
+    return ()=>observer?.disconnect()
+  },[])
   const count=linesOf(g.cart).reduce((n,l)=>n+l.quantity,0)
   return <>
     <header className="app-header"><div className="topbar">
       <a className="brand" href="#browse" onClick={e=>{e.preventDefault();navigate('browse')}} aria-label="Twiggy Genie home">twiggy<span>genie</span></a>
-      <Button id="profile-open" disabled={g.busy} onClick={open}><Icon name="location"/>{g.profile?.city??'Preferences'}</Button>
+      <Button id="profile-open" glass disabled={g.busy} onClick={open}><Icon name="location"/>{g.profile?.city??'Preferences'}</Button>
       {g.profile&&<button id="signout" disabled={g.busy} className="link" onClick={()=>{setText('');void g.signOut()}}>Sign out</button>}
-      <Button id="bag" onClick={()=>navigate('basket')}><Icon name="basket"/><span>Basket</span><strong>{priceOf(g.cart)}</strong></Button>
+      <Button id="bag" glass onClick={()=>navigate('basket')}><Icon name="basket"/><span>Basket</span><strong>{priceOf(g.cart)}</strong></Button>
     </div><Navigation page={page} navigate={navigate} count={count}/></header>
     <main className={`app-shell route-${page}`}>
-      <div key={page} className="page-content min-w-0">
+      <div key={page} id="page-view" role="tabpanel" aria-labelledby={'nav-'+page} className="page-content min-w-0">
         {g.error&&!prefs&&<p className="global-alert" role="alert">{g.error}</p>}
         {page==='browse'&&<Storefront g={g} open={open} ask={draft}/>}
-        {page==='genie'&&<>
-          <section className="concierge">
-            <span className="eyebrow"><Icon name="genie"/> Your food concierge</span>
-            <h1>What are you craving?</h1>
-            <form id="chat-form" onSubmit={submit}>
-              <GlassInput size="lg" id="chat-input" aria-label="Message Genie" placeholder="Ask for a dish." clearLabel="Clear request" value={text} onValueChange={setText} disabled={g.busy} className="w-full min-w-0 bg-white/90 text-stone-950"/>
-              <GlassButton id="send" size="lg" type="submit" disabled={g.busy} material="tinted" className="bg-[#143d2f] text-white">{g.busy?"Wait":"Ask"}</GlassButton>
-            </form>
-            <VoiceControls draft={draft} busy={g.busy} lastReply={g.messages.filter(m=>m.kind==="genie").at(-1)?.text}/>
-            {!g.messages.length&&<div id="quick"><div className="quick-row">{choices.map(c=><button key={c} onClick={()=>draft(c)}>{c}</button>)}{g.orders.some(o=>o.status==='DELIVERED')&&<button onClick={()=>draft('my usual')}>My usual</button>}</div><div className="quick-row quick-context"><button onClick={()=>draft('Mujhe spicy dosa chahiye 300 rupaye se kam, 30 min mein, moongfali nahi, veg hoon')}>Try Hinglish</button><button onClick={()=>draft('Suggest something for now')}>Time of day</button><button onClick={()=>draft('Suggest something for the current weather')}>Current weather</button></div></div>}
-          </section>
-          <div id="messages" ref={history} role="log">{g.messages.map(m=><p key={m.id} className={m.kind}>{m.text}{m.kind==="genie"&&m.text.includes("Weather: Open-Meteo.")&&<small> <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather source</a></small>}</p>)}</div>
-          {g.trace.length>0&&<details id="trace" open><summary>Tool activity</summary>{g.trace.map(t=><span key={t.id}>{t.name} {t.detail}</span>)}</details>}
-          {g.options.map(o=><button className="option" key={o.dish_id} disabled={g.busy} onClick={()=>g.sendChat("add "+o.dish_id)}><span>{o.name}</span><small>{o.eta_minutes} min</small><strong>{money(o.price)}</strong></button>)}
-          <div className="chat-footer"><span>Prefer to choose yourself?</span><Button onClick={()=>navigate('browse')}>Browse the menu <Icon name="arrow"/></Button></div>
-        </>}
+        {page==='genie'&&<ChatExperience g={g} text={text} setText={setText} draft={draft} submit={submit} history={history} navigate={navigate} open={open}/>}
         {page==='basket'&&<><div className="page-heading"><div><span className="eyebrow">Checkout</span><h1>Review your basket.</h1></div><Button onClick={()=>navigate('browse')}>Add dishes</Button></div><div className="basket-panel"><Basket g={g} open={open} navigate={navigate} expanded/></div>{g.cartNotice&&<p className="cart-notice" role="status"><Icon name="check"/>{g.cartNotice}</p>}</>}
         {page==='orders'&&<OrderPage g={g} navigate={navigate}/>}
       </div>

@@ -1,5 +1,7 @@
 import {useState} from 'react'
 import {Button} from './ui'
+import {GlassLayer} from '@/components/liquid-glass/glass-layer'
+import {GlassLens} from '@/components/liquid-glass/glass-lens'
 
 const money=n=>'\u20b9'+Number(n??0).toLocaleString('en-IN')
 const diets={veg:'Vegetarian',jain:'Jain',eggetarian:'Eggetarian',nonveg:'Non-vegetarian'}
@@ -22,7 +24,32 @@ export function Icon({name}){
 }
 const routes=[['browse','Browse'],['genie','Genie'],['basket','Basket'],['orders','Orders']]
 export function Navigation({page,navigate,count}){
-  return <nav className="store-nav" aria-label="Main navigation">{routes.map(([id,label],i)=><a key={id} id={'nav-'+id} href={'#'+id} aria-current={page===id?'page':undefined} className={page===id?'active':''} style={{'--nav-index':i}} onClick={e=>{e.preventDefault();navigate(id)}}><Icon name={id}/><span>{label}</span>{id==='basket'&&count>0&&<b className="nav-badge" aria-label={count+' items'}>{count}</b>}</a>)}</nav>
+  function key(e,index){
+    let next
+    if(e.key==='ArrowRight'||e.key==='ArrowDown')next=(index+1)%routes.length
+    else if(e.key==='ArrowLeft'||e.key==='ArrowUp')next=(index+routes.length-1)%routes.length
+    else if(e.key==='Home')next=0
+    else if(e.key==='End')next=routes.length-1
+    else return
+    e.preventDefault()
+    const id=routes[next][0]
+    navigate(id)
+    e.currentTarget.parentElement.querySelector('#nav-'+id)?.focus()
+  }
+  return <nav className="store-nav" aria-label="Main navigation">
+    <div className="glass-nav-track" role="tablist" aria-label="Twiggy views" data-glass-host="">
+      <GlassLayer surface="liquid" material="clear" tint={.78} blur={8} optics={{rimShine:.7,borderAlpha:.24}} swell={false} pull={false}/>
+      <GlassLens value={page} surface="liquid"/>
+      {routes.map(([id,label],i)=>{
+        const active=page===id
+        return <a key={id} id={'nav-'+id} href={'#'+id} role="tab" aria-selected={active} aria-current={active?'page':undefined} aria-controls="page-view" tabIndex={active?0:-1} className={active?'active':''} onClick={e=>{e.preventDefault();navigate(id)}} onKeyDown={e=>key(e,i)}>
+          {active&&<span className="nav-highlight" data-glass-highlight="" aria-hidden="true"/>}
+          <span className="nav-label"><Icon name={id}/><span>{label}</span></span>
+          {id==='basket'&&count>0&&<b key={count} className="nav-badge" aria-label={count+' items'}>{count}</b>}
+        </a>
+      })}
+    </div>
+  </nav>
 }
 function FoodArt({dish}){
   const art=/dosa/i.test(dish.name)?'dosa':/rice|biryani/i.test(dish.name)?'rice':/sweet|gulab|halwa/i.test(dish.name)?'sweet':''
