@@ -106,13 +106,18 @@ try {
     assert.ok(await page.locator('.product-card').count()>3,'Full shopping catalogue, not three suggestions')
     const names=await page.locator('.product-card').evaluateAll(cards=>cards.map(c=>c.dataset.dishKey))
     assert.equal(new Set(names).size,names.length,'No duplicate dish-name cards')
-    const offers=page.locator('.offer-picker select').first()
-    if(await offers.count()){
-      const options=await offers.locator('option').evaluateAll(opts=>opts.map(o=>({id:o.value,label:o.textContent})))
+    const offerTrigger=page.locator('.offer-trigger').first()
+    if(await offerTrigger.count()){
+      const card=page.locator('.product-card').filter({has:offerTrigger}).first()
+      await offerTrigger.click()
+      const sheet=page.locator('.offer-sheet')
+      await sheet.waitFor({state:'visible'})
+      const options=await sheet.locator('.offer-row').evaluateAll(opts=>opts.map(o=>({id:o.dataset.offerId,label:o.textContent})))
       assert.ok(options.length>1,'Alternate restaurant offers remain available')
       assert.equal(new Set(options.map(o=>o.id)).size,options.length,'Each alternate has a unique menu ID')
-      await offers.selectOption(options[1].id)
-      assert.equal(await offers.inputValue(),options[1].id)
+      await sheet.locator('.offer-row').nth(1).click()
+      await sheet.waitFor({state:'hidden'})
+      assert.equal(await card.getAttribute('data-selected-offer'),options[1].id)
     }
     assert.ok(await page.locator('.restaurant-card').count()>0,'Restaurant navigation available')
     await page.locator('.restaurant-card').first().click()
