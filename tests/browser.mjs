@@ -104,6 +104,16 @@ try {
     await page.locator('#menu .dish').first().waitFor()
     assert.equal(await page.locator('#chat-input').count(),0,'Browse has no chat composer')
     assert.ok(await page.locator('.product-card').count()>3,'Full shopping catalogue, not three suggestions')
+    const names=await page.locator('.product-card').evaluateAll(cards=>cards.map(c=>c.dataset.dishKey))
+    assert.equal(new Set(names).size,names.length,'No duplicate dish-name cards')
+    const offers=page.locator('.offer-picker select').first()
+    if(await offers.count()){
+      const options=await offers.locator('option').evaluateAll(opts=>opts.map(o=>({id:o.value,label:o.textContent})))
+      assert.ok(options.length>1,'Alternate restaurant offers remain available')
+      assert.equal(new Set(options.map(o=>o.id)).size,options.length,'Each alternate has a unique menu ID')
+      await offers.selectOption(options[1].id)
+      assert.equal(await offers.inputValue(),options[1].id)
+    }
     assert.ok(await page.locator('.restaurant-card').count()>0,'Restaurant navigation available')
     await page.locator('.restaurant-card').first().click()
     await page.locator('.restaurant-selected').waitFor()
