@@ -111,6 +111,7 @@ function VoiceControls({draft,busy,lastReply}){
   const [listening,setListening]=useState(false)
   const [language,setLanguage]=useState('en-IN')
   const [status,setStatus]=useState('')
+  const [voiceError,setVoiceError]=useState(false)
   const [speaking,setSpeaking]=useState(false)
   const current=useRef(null)
   const alive=useRef(true)
@@ -126,6 +127,7 @@ function VoiceControls({draft,busy,lastReply}){
   function record(){
     if(current.current){current.current.stop();return}
     if(!Speech||busy)return
+    setVoiceError(false)
     if(speaking){window.speechSynthesis.cancel();setSpeaking(false)}
     const rec=new Speech()
     rec.lang=language;rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1
@@ -133,12 +135,12 @@ function VoiceControls({draft,busy,lastReply}){
       const transcript=e.results[e.resultIndex]?.[0]?.transcript
       if(!alive.current||current.current!==rec||!transcript)return
       draft(transcript.slice(0,600))
-      setStatus('Review or edit the transcript, then press Ask. Nothing was sent.')
+      setStatus('Transcript ready. Edit or send when ready.')
     }
-    rec.onerror=()=>{if(alive.current&&current.current===rec)setStatus('Speech unavailable. Please type your request instead.')}
+    rec.onerror=()=>{if(alive.current&&current.current===rec){setVoiceError(true);setStatus('Speech unavailable. Try typing instead.')}}
     rec.onend=()=>{if(alive.current&&current.current===rec){current.current=null;setListening(false)}}
     try{current.current=rec;rec.start();setListening(true);setStatus('Listening. Tap Stop to finish.')}
-    catch{current.current=null;setListening(false);setStatus('Microphone unavailable. You can still type.')}
+    catch{current.current=null;setListening(false);setVoiceError(true);setStatus('Microphone unavailable. Try typing instead.')}
   }
   function speak(){
     if(!canSpeak)return
@@ -151,13 +153,12 @@ function VoiceControls({draft,busy,lastReply}){
   }
   return <div className="voice-controls">
     <div className="voice-actions">
-      {Speech?<><Button type="button" id="voice-input" glass disabled={busy} aria-pressed={listening} onClick={record}>
+      {Speech?<><Button type="button" id="voice-input" glass disabled={busy} aria-pressed={listening} title="Dictate a draft using browser speech" onClick={record}>
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/></svg>{listening?'Stop':'Speak'}</Button>
       <select aria-label="Speech language" value={language} disabled={listening} onChange={e=>setLanguage(e.target.value)}><option value="en-IN">English</option><option value="hi-IN">Hindi</option></select></>:<small>Voice input unavailable here. Type instead.</small>}
       {canSpeak&&lastReply&&<Button type="button" id="voice-output" glass disabled={busy||listening} aria-pressed={speaking} onClick={speak}>{speaking?'Stop reading':'Read reply'}</Button>}
     </div>
-    {Speech&&<small className="speech-privacy">Browser speech · review before sending.</small>}
-    <small role="status">{status}</small>
+    <small role="status" className={voiceError?'voice-error':'sr-only'}>{status}</small>
   </div>
 }
 

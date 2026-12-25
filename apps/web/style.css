@@ -7,7 +7,7 @@ button,select,summary{cursor:pointer}
 button:disabled{cursor:wait;opacity:.6}
 button:disabled:active{transform:none}
 #chat-input:focus{outline:none}
-:focus-visible:not(#chat-input),html:not([data-pointer]) #chat-form:has(#chat-input:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
+:focus-visible:not(:where(#chat-input,.search-box input)),html:not([data-pointer]) #chat-form:has(#chat-input:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
 html[data-pointer] .prefs input:focus-visible{outline:none;box-shadow:0 0 0 2px #b6c8bb}
 header{position:sticky;top:0;z-index:5;padding-top:env(safe-area-inset-top);background:#fff;border-bottom:var(--rule)}
 nav,main{width:min(1220px,94%);margin:auto}
@@ -44,7 +44,7 @@ h3{font-size:1rem;font-weight:720}
 .voice-controls{display:grid;gap:2px;margin-top:10px}
 .voice-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .voice-controls small{font-size:.76rem;line-height:1.4}
-.voice-controls small:empty,[role=status]:empty{display:none}
+.voice-controls small:not(.sr-only):empty,[role=status]:empty:not(.sr-only){display:none}
 .voice-actions button{min-height:44px}
 small{display:block;font-size:.84rem;color:var(--muted);line-height:1.4}
 .menu-block{margin-top:26px}
@@ -181,9 +181,10 @@ select,.prefs input,.group-panel input:not([type=checkbox]){border:var(--rule);b
 .genie-callout .control{justify-content:space-between}
 .browse-controls{padding:20px 0 6px}
 .search-box{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 15px;background:white;border:var(--rule);border-radius:14px;transition:border-color .18s var(--ease),box-shadow .18s var(--ease);color:#53725e}
-.search-box:focus-within{border-color:#71977b;box-shadow:0 0 0 3px #dce9db}
+.search-box:focus-within{border-color:#71977b}
+html:not([data-pointer]) .search-box:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
 .search-box input{border:0;background:transparent;min-width:0;flex:1;font:inherit;outline:none;color:var(--ink)}
-.search-box input:focus-visible{outline:none}
+.search-box input:focus{outline:none;box-shadow:none}
 .filter-row{margin-bottom:10px!important}
 .section-heading,.page-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:13px}
 .section-heading small{margin-top:3px}
@@ -476,7 +477,7 @@ select,.prefs input,.group-panel input:not([type=checkbox]){border:var(--rule);b
  .composer-caption .link{font-size:.68rem}
 }
 @media(max-width:365px){.composer-toolbar .voice-actions select{max-width:96px}.composer-toolbar .voice-actions .control{font-size:.68rem;padding:5px 7px}.composer-toolbar .voice-controls small{font-size:.63rem}.composer-toolbar .send-glass{min-width:57px;padding:0 8px}.composer-toolbar .send-glass svg{display:none}.genie-welcome p{font-size:.80rem}.genie-welcome h1{font-size:1.7rem}}
-@media(max-height:500px){.store-nav{position:static;transform:none;left:auto;width:min(92%,460px);margin:0 auto 5px}.glass-nav-track{min-height:40px;padding:3px}.store-nav a{min-height:34px;padding:4px 7px}.nav-label{flex-direction:row}.route-genie{--chat-bottom:0px;padding-top:3px;padding-bottom:15px}.genie-chat{height:calc(100dvh - var(--twiggy-header) - 11px);min-height:190px}.genie-toolbar{padding:3px 0 4px}.genie-mark{width:26px;height:26px}.genie-identity small{display:none}.genie-welcome .large{display:none}.genie-welcome{gap:4px;padding:2px}.genie-welcome h1{font-size:1.35rem}.genie-welcome p{font-size:.75rem}.genie-scroll{padding:5px 7px}#quick.genie-suggestions{gap:4px;margin:0}#quick.genie-suggestions button{min-height:31px;padding:4px 8px;font-size:.72rem}.composer-caption{display:none}.composer-toolbar .voice-controls small.speech-privacy{display:none}#chat-form.genie-composer{padding:5px 10px}}
+@media(max-height:500px){.store-nav{position:static;transform:none;left:auto;width:min(92%,460px);margin:0 auto 5px}.glass-nav-track{min-height:40px;padding:3px}.store-nav a{min-height:34px;padding:4px 7px}.nav-label{flex-direction:row}.route-genie{--chat-bottom:0px;padding-top:3px;padding-bottom:15px}.genie-chat{height:calc(100dvh - var(--twiggy-header) - 11px);min-height:190px}.genie-toolbar{padding:3px 0 4px}.genie-mark{width:26px;height:26px}.genie-identity small{display:none}.genie-welcome .large{display:none}.genie-welcome{gap:4px;padding:2px}.genie-welcome h1{font-size:1.35rem}.genie-welcome p{font-size:.75rem}.genie-scroll{padding:5px 7px}#quick.genie-suggestions{gap:4px;margin:0}#quick.genie-suggestions button{min-height:31px;padding:4px 8px;font-size:.72rem}.composer-caption{display:none}#chat-form.genie-composer{padding:5px 10px}}
 @media(prefers-reduced-motion:reduce){.genie-welcome,.chat-turn,.activity-steps,#trace .activity-dot.live{animation:none!important}.nav-highlight,.control-glass,.product-footer .add-product{transition:none!important}}
 
 /* A backdrop-filter on an ancestor creates a fixed-position containing block.
