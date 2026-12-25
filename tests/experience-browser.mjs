@@ -29,7 +29,7 @@ try{
    else if(url.pathname==='/api/orders/'+current.order_id+'/events'){await route.fulfill({status:200,contentType:'text/event-stream',body:'data: '+JSON.stringify({status:'PREPARING'})+'\n\n'});return}
    else if(url.pathname==='/api/orders/'+current.order_id)json=current
    else if(url.pathname==='/api/cart')json=cart
-   else if(url.pathname==='/api/chat'){const body=req.postDataJSON();const preview=body.text==='preview'?{...cart,challenge:false}:null;const payload=[{type:'tool',name:'view_cart',detail:'2 lines'}, {type:'delta',text:body.text==='no'?'Nothing was ordered. You can keep editing.':'Try Mysore Masala Dosa for ₹272, arriving in 18 minutes. It matches your vegetarian preference and excludes peanuts.'},{type:'done',cart,preview,options:[]}].map(x=>JSON.stringify(x)).join('\n');await route.fulfill({status:200,contentType:'application/x-ndjson',body:payload});return}
+   else if(url.pathname==='/api/chat'){const body=req.postDataJSON();const preview=body.text==='preview'?{...cart,challenge:false}:null;const chunks=[{type:'tool',name:'view_cart',detail:'2 lines'}, {type:'delta',text:body.text==='no'?'Nothing was ordered. You can keep editing.':'Try Mysore Masala Dosa for ₹272, arriving in 18 minutes. It matches your vegetarian preference and excludes peanuts.'}];if(body.text!=='simulate interrupted reply')chunks.push({type:'done',cart,preview,options:[]});const payload=chunks.map(x=>JSON.stringify(x)).join('\n');await route.fulfill({status:200,contentType:'application/x-ndjson',body:payload});return}
    else if(url.pathname.startsWith('/api/group'))json={groups:[]}
    else {await route.fulfill({status:404,json:{message:'Fixture only'}});return}
    await route.fulfill({json})
@@ -61,6 +61,9 @@ try{
   assert.ok(await page.locator('#messages .human-turn').first().isVisible())
   assert.ok(await page.locator('#trace summary').isVisible())
   if(output)await page.screenshot({path:join(output,'conversation-'+width+'.png')})
+  await page.locator('#chat-input').fill('simulate interrupted reply');await page.locator('#send').click()
+  await page.getByText('The reply was interrupted. Check Basket and Orders before trying again.',{exact:true}).first().waitFor()
+  assert.equal(await page.locator('#preview').count(),0,'An incomplete stream cannot create a confirmation')
   await page.locator('#nav-basket').click()
   await page.locator('#review').click()
   await page.locator('#preview').waitFor({state:'visible'})

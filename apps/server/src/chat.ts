@@ -25,7 +25,7 @@ const messages:Record<string,string>={
   INVALID_CONFIRMATION:'That approval expired. Ask for a fresh preview.',
   MULTIPLE_RESTAURANTS:'Your cart is from another restaurant. Please clear it before switching.'
 }
-const mode=()=>process.env.GENIE_MODE==='gemini'?'gemini':'local'
+const configuredMode=()=>process.env.GENIE_MODE==='gemini'?'gemini':'local'
 export function chat(pool:Pool):RequestHandler{
   return async(req,res)=>{
     const actor=await authenticate(pool,req)
@@ -45,6 +45,8 @@ export function chat(pool:Pool):RequestHandler{
     res.set({'Content-Type':'application/x-ndjson','X-Accel-Buffering':'no','Cache-Control':'no-store'})
     res.flushHeaders()
     const send=(event:object)=>{if(!res.destroyed)res.write(JSON.stringify(event)+'\n')}
+    let turnMode:'local'|'gemini'|'local-fallback'=configuredMode()
+    let rankedBy:'local'|'gemini'|'local-fallback'|undefined
     try{
       await withTools(pool,req,actor.id,send,async call=>{
         let cart=await call('view_cart')
@@ -60,7 +62,7 @@ export function chat(pool:Pool):RequestHandler{
             await delay(12)
           }
           send({type:'done',outcome,cart,preview:Boolean(state.pending),approval:state.pending?.approval,
-            mode:mode(),cost:mode()==='local'?0:null,...extra})
+            mode:turnMode,ranked_by:rankedBy,cost:configuredMode()==='local'?0:null,...extra})
         }
         const preview=async(options:object[]=[],contextLabel="")=>{
           const p=await call('preview_order',{expected_version:cart.version})
@@ -116,7 +118,19 @@ export function chat(pool:Pool):RequestHandler{
           if(unresolvedHinglish(text)||unknownExclusion(text)||(/\b(?:allergic|allergy|without|exclude|free of|avoid)\b/i.test(text)&&!intent.allergens?.length))
             return reply('clarify','Which listed allergen should I exclude?')
           if(intent.action==='track'||intent.action==='cancel'){
-            if(!state.order)return reply('clarify','There is no recent order in this chat. Which order do you mean?')
+            if(!state.order){
+              const history=await recentOrders(pool,actor.id)
+              const active=history.filter(o=>!['DELIVERED','CANCELLED'].includes(o.status))
+              if(intent.action==='cancel'){
+                // Do not guess which order to cancel after a server restart.
+                if(active.length!==1)return reply('clarify','Open Orders and choose the order you want to cancel.')
+                state.order=active[0].order_id
+              }else{
+                if(active.length>1)return reply('clarify','You have multiple active orders. Which one? Open Orders to track each.')
+                state.order=(active[0]??history[0])?.order_id
+              }
+            }
+            if(!state.order)return reply('clarify','You have no recent orders. What would you like to order?')
             const order=await call(intent.action==='track'?'track_order':'cancel_order',{order_id:state.order})
             return reply('info','Order status · '+order.status.replaceAll('_',' '),{order:{order_id:order.order_id,status:order.status}})
           }
@@ -125,6 +139,12 @@ export function chat(pool:Pool):RequestHandler{
           if(intent.action==='clarify')return reply('clarify','What dish or cuisine would you like?')
           const {diet,allergens,max_eta,under,max_total,quantity,dish_id}=intent
           const constraints={diet,allergens,max_eta,under,max_total}
+          // Cart rules survive turns even when the user doesn't repeat them.
+          const diets=['nonveg','eggetarian','veg','jain'] as const
+          const activeDiet=[diet,cart.constraints.diet].filter((d):d is NonNullable<typeof d>=>!!d).sort((a,b)=>diets.indexOf(b)-diets.indexOf(a))[0]
+          const activeAllergens=[...new Set([...(cart.constraints.allergens??[]),...(allergens??[])])]
+          const activeEta=Math.min(max_eta??Infinity,cart.constraints.max_eta??Infinity)
+          const browseRules={diet:activeDiet,allergens:activeAllergens.length?activeAllergens:undefined,max_eta:Number.isFinite(activeEta)?activeEta:undefined}
           const target=intent.target && !/^(it|that|this)$/.test(intent.target)?intent.target:undefined
           const candidates=cart.lines.filter(l=>target?l.name.toLowerCase().includes(target.toLowerCase()):!dish_id||l.dish_id===dish_id)
           const line=candidates.length===1?candidates[0]:undefined
@@ -137,6 +157,11 @@ export function chat(pool:Pool):RequestHandler{
             return cart.lines.length?await preview():reply('info','Your cart is empty.')
           }
           if(dish_id && intent.action==='search'){
+            if(intent.min_spice!==undefined||intent.max_spice!==undefined||intent.restaurant){
+              const search=await call('search_restaurants',{...browseRules,min_spice:intent.min_spice,max_spice:intent.max_spice})
+              const exact=search.restaurants.some(r=>(!intent.restaurant||r.name.toLowerCase()===intent.restaurant.toLowerCase())&&r.dishes.some(d=>d.dish_id===dish_id&&d.eligible))
+              if(!exact)return reply('refuse','That dish does not match your requested restaurant or spice level. Nothing was added.')
+            }
             await edit({dish_id,quantity})
             return await preview()
           }
@@ -144,23 +169,27 @@ export function chat(pool:Pool):RequestHandler{
           if(intent.action==='swap' && intent.lessSpicy){
             const menu=await call('get_menu',{restaurant_id:cart.restaurant_id})
             const original=menu.restaurants[0]?.dishes.find(d=>d.dish_id===line!.dish_id)
-            ceiling=(original?.spice_level ?? 0)-1
+            ceiling=Math.min(ceiling??Infinity,(original?.spice_level ?? 0)-1)
             if(ceiling<0)return reply('refuse','This dish is already at the lowest spice level.')
           }
-          const search=await call('search_restaurants',{diet,allergens,max_eta,cuisine:intent.cuisine,
+          const search=await call('search_restaurants',{...browseRules,cuisine:intent.cuisine,
             min_spice:intent.min_spice,max_spice:ceiling})
           const words=(intent.query ?? '').toLowerCase().replace(intent.cuisine?.toLowerCase() ?? '','')
-            .replace(/\b(desserts?|office|warm|quick|comforting|and|or|to)\b/g,'').replace(/biryanis\b/g,'biryani').split(/\s+/).filter(Boolean)
+            .replace(/\b(desserts?|office|warm|quick|comforting|and|or|to)\b/g,'').replace(/\b(dosa|idli|biryani|paratha|roti|samosa|uttapam|thali|sandwich|momo|pakora)s\b/g,'$1').split(/\s+/).filter(Boolean)
           const count=quantity ?? (intent.action==='swap'?line!.quantity:1)
           const remaining=Math.min(cart.budget,max_total ?? Infinity,under===undefined?Infinity:under-0.01)-cart.total+
             (intent.action==='swap'?line!.line_total:0)
-          let options=search.restaurants.filter(r=>(!cart.restaurant_id||cart.restaurant_id===r.restaurant_id)&&
+          const eligibleMatches=search.restaurants.filter(r=>(!cart.restaurant_id||cart.restaurant_id===r.restaurant_id)&&
             (!intent.restaurant||r.name.toLowerCase()===intent.restaurant.toLowerCase())).flatMap(r=>r.dishes)
             .filter(d=>d.eligible && (intent.action!=='swap'||d.dish_id!==line!.dish_id)
-              && d.price*count<=remaining && words.every(w=>d.name.toLowerCase().includes(w)))
+              && words.every(w=>d.name.toLowerCase().includes(w)))
+          let options=eligibleMatches.filter(d=>d.price*count<=remaining)
           if(!options.length){
-            if(intent.restaurant)return reply('clarify','I couldn’t find a matching open restaurant. Which other restaurant should I check?')
-            return reply('refuse','No eligible match for that request within your budget and delivery limits. Would you like another dish?')
+            if(intent.restaurant)return reply('clarify','I couldn’t find an eligible match at that restaurant in your city. Which other restaurant should I check?')
+            if(count>1&&remaining>=0&&eligibleMatches.length&&remaining/count<Math.min(...eligibleMatches.map(d=>d.price))) {
+              return reply('refuse',`₹${Math.max(0,remaining).toFixed(2).replace(/\.00$/,'')} remaining for ${count} items is not enough for those options. Would you like fewer items?`)
+            }
+            return reply('refuse','No eligible match for that request within your budget and delivery limits. Nothing was added. Would you like another dish?')
           }
           const context=contextual?await suggestContext(cart.city,contextual.weather):undefined
           if(context){
@@ -168,9 +197,14 @@ export function chat(pool:Pool):RequestHandler{
             if(matching.length)options=matching
             else context.label+='No exact contextual match; showing an eligible alternative. '
           }
-          const selected=options[await choose(options,intent.query ?? intent.cuisine ?? '')]
+          const selection=await choose(options,intent.query ?? intent.cuisine ?? '')
+          rankedBy=selection.mode
+          if(selection.mode==='local-fallback')turnMode='local-fallback'
+          const selected=options[selection.index]
+          const selectedRestaurant=search.restaurants.find(r=>r.dishes.some(d=>d.dish_id===selected.dish_id))
+          const fallbackNote=selection.mode==='local-fallback'?'AI ranking is temporarily unavailable; I used the verified menu filters instead. ':''
           await edit({dish_id:selected.dish_id,quantity:count,...(intent.action==='swap'?{operation:'replace',target:line!.dish_id}:{})})
-          await preview(options.filter(d=>d.dish_id!==selected.dish_id).slice(0,3),context?.label)
+          await preview(options.filter(d=>d.dish_id!==selected.dish_id&&selectedRestaurant?.dishes.some(item=>item.dish_id===d.dish_id)).slice(0,3),fallbackNote+(context?.label??''))
         }catch(e){
           if(!(e instanceof ToolError)) throw e
           await reply('refuse',messages[e.message] ?? 'I couldn’t complete this safely. Please review your cart.')
@@ -179,7 +213,7 @@ export function chat(pool:Pool):RequestHandler{
     }catch{
       delete state.pending
       send({type:'delta',text:'Service unavailable. Check your cart and order status before retrying.'})
-      send({type:'done',outcome:'error',preview:false,mode:mode(),cost:null})
+      send({type:'done',outcome:'error',preview:false,mode:turnMode,ranked_by:rankedBy,cost:null})
     }finally{
       busy.delete(actor.id)
       res.end()

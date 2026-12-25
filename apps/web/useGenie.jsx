@@ -233,16 +233,27 @@ export function useGenie() {
       }
       if (buffer.trim()) { try { consume(JSON.parse(buffer)) } catch (cause) { if (!(cause instanceof SyntaxError)) throw cause } }
       setTrace(rows => rows.filter(row=>row.name!=='Genie is thinking'))
-      if (doneData) await applyDone(doneData)
-      if (!replyId && !doneData) throw new Error('Genie’s reply ended before the order status arrived.')
+      if (!doneData) throw new Error('The reply was interrupted. Check Basket and Orders before trying again.')
+      await applyDone(doneData)
       return true
     } catch (cause) {
       setApproval(null); setTrace([]); setError(cause.message || 'Genie is having a moment. Please try again.')
       addMessage(cause.message || 'Genie is having a moment. Please try again.', 'notice')
       await refreshCart()
+      // A request may have committed before its final stream event was lost.
+      // Reconcile owner-scoped orders; never automatically replay a write.
+      try {
+        const {orders:list}=await request('/api/orders')
+        setOrders(list)
+        if(list[0]){
+          const restored=await request('/api/orders/'+encodeURIComponent(list[0].order_id))
+          orderRef.current=restored;setOrder(restored)
+          if(!['CANCELLED','DELIVERED'].includes(restored.status))void followOrder(restored.order_id)
+        }
+      } catch { /* retain the explicit check-before-retrying warning */ }
       return false
     } finally { setBusy(false) }
-  }, [addMessage, approval, applyDone, busy, profile, refreshCart])
+  }, [addMessage, approval, applyDone, busy, profile, refreshCart, followOrder])
 
   // Manual shopping uses the same authenticated, guarded commerce service without
   // any LLM call or automatic preview. All edits invalidate a pending approval.

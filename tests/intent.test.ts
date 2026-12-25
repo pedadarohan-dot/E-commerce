@@ -43,3 +43,25 @@ describe('Hinglish safe mapping',()=>{
     expect(parseIntent('Mujhe Jain khana chahiye bina doodh 400 ke andar')).toMatchObject({action:'search',diet:'jain',allergens:['dairy'],under:400})
   })
 })
+
+describe('natural constraints under adversarial wording',()=>{
+  it('preserves all known aliases in multi-ingredient exclusions',()=>{
+    expect(parseIntent('order dosa without groundnuts, milk, and wheat')).toMatchObject({query:'dosa',allergens:['peanut','dairy','gluten']})
+    expect(parseIntent('order dosa without nuts')).toMatchObject({allergens:['peanut','tree_nut']})
+    expect(parseIntent('order dosa dairy-free')).toMatchObject({query:'dosa',allergens:['dairy']})
+  })
+  it('does not mistake negated spice preference for a spicy request',()=>{
+    const request=parseIntent('order dosa not spicy under 300')
+    expect(request).toMatchObject({query:'dosa',max_spice:2})
+    expect(request.min_spice).toBeUndefined()
+  })
+  it('honours quantities in everyday phrasing',()=>{
+    expect(parseIntent('I want two dosas')).toMatchObject({query:'dosas',quantity:2})
+    expect(parseIntent('3 idlis')).toMatchObject({query:'idlis',quantity:3})
+    expect(parseIntent('get me ten paneer biryanis')).toMatchObject({quantity:10,query:'paneer biryanis'})
+  })
+  it('separates restaurant names and recommendation words from the dish query',()=>{
+    expect(parseIntent('order dosa from Dosa Junction 97')).toMatchObject({query:'dosa',restaurant:'dosa junction 97'})
+    expect(parseIntent('order from Spice House 7, whatever they recommend')).toMatchObject({action:'search',restaurant:'spice house 7'})
+  })
+})
