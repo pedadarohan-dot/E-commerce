@@ -13,7 +13,7 @@ import { contextualRequest, suggestContext } from './contextual.js'
 import { recentOrders } from '../../../packages/commerce/src/lifecycle.js'
 
 type RequestConstraints=Pick<Intent,'diet'|'allergens'|'max_eta'|'under'|'max_total'>
-type State={touched:number,order?:string,required?:RequestConstraints,pending?:{approval:string,confirmation_id:string,challenge_response?:string}}
+type State={touched:number,order?:string,required?:RequestConstraints,contextual?:{weather:boolean,required:RequestConstraints},pending?:{approval:string,confirmation_id:string,challenge_response?:string}}
 const diets=['nonveg','eggetarian','veg','jain'] as const
 function combineConstraints(a:RequestConstraints={},b:RequestConstraints={}):RequestConstraints{
   const result:RequestConstraints={}
@@ -81,7 +81,9 @@ export function chat(pool:Pool):RequestHandler{
     state.touched=Date.now()
     conversations.set(key,state)
     const previous=state.pending
+    const previousContext=state.contextual
     delete state.pending
+    delete state.contextual
     res.set({'Content-Type':'application/x-ndjson','X-Accel-Buffering':'no','Cache-Control':'no-store'})
     res.flushHeaders()
     const send=(event:object)=>{if(!res.destroyed)res.write(JSON.stringify(event)+'\n')}
@@ -139,8 +141,10 @@ export function chat(pool:Pool):RequestHandler{
           if(/^no\b|^never mind|^stop\b/i.test(exclusionText) && !/^no (peanut|dairy|soy|egg|gluten|shellfish|tree nut)/i.test(text))
             return reply('info','Approval cleared. Nothing was ordered.')
           if(/^(?:yes|haan|han|ha|ji haan)\b/i.test(text))return reply('clarify','Approval cleared. What change should I make before you confirm?')
-          if(/^indian(?: cuisine)?[.!?]?$/i.test(text))
+          if(/^indian(?: cuisine)?[.!?]?$/i.test(text)){
+            if(previousContext)state.contextual=previousContext
             return reply('clarify','Would you prefer North Indian or South Indian cuisine? Nothing was added.')
+          }
           // Explicit preference-memory intent only. History is owner-scoped and
           // no saved dish is added automatically; current eligibility is rechecked
           // by the same MCP menu and add tools as any new selection.
@@ -163,7 +167,11 @@ export function chat(pool:Pool):RequestHandler{
             }
             return reply('clarify','Your previous dishes do not fit your current basket or preferences. What else would you like?')
           }
-          const contextual=contextualRequest(text)
+          const explicitContext=contextualRequest(text)
+          // Context is turn-scoped: only a standalone cuisine can refine the
+          // immediately previous suggestion. Never turn it into a cart edit.
+          const refining=Boolean(previousContext&&/^(?:south indian|north indian|chinese|desserts?|street food|healthy|seafood)[.!?]?$/i.test(text))
+          const contextual=explicitContext??(refining?{weather:previousContext!.weather,rest:text.replace(/[.!?]+$/,'')}:undefined)
           const parsedIntent=parseIntent(contextual?contextual.rest:text)
           if(contextual&&contextual.rest&&!["search","clarify"].includes(parsedIntent.action))return reply("clarify","Do you want a meal suggestion or a cart change?")
           const intent=contextual?{...parsedIntent,action:"search" as const}:parsedIntent
@@ -214,7 +222,8 @@ export function chat(pool:Pool):RequestHandler{
             return cart.lines.length?await preview():reply('info',state.required?'Your cart is empty. I will apply the requested limits to the next selection.':'Your cart is empty.')
           }
           if(intent.action==='clarify')return reply('clarify','What dish or cuisine would you like?')
-          const constraints=combineConstraints(state.required,declared)
+          const constraints=combineConstraints(combineConstraints(state.required,refining?previousContext!.required:undefined),declared)
+          if(contextual)state.contextual={weather:contextual.weather,required:constraints}
           const {diet,allergens,max_eta,under,max_total}=constraints
           // Cart rules survive turns even when the user doesn't repeat them.
           // A failed late restriction is also kept until an edit commits it.
@@ -252,7 +261,10 @@ export function chat(pool:Pool):RequestHandler{
           }
           const search=await call('search_restaurants',{...browseRules,cuisine:intent.cuisine,
             min_spice:intent.min_spice,max_spice:ceiling})
-          const words=(intent.query ?? '').toLowerCase().replace(intent.cuisine?.toLowerCase() ?? '','')
+          // "Garma garam" is a serving-temperature preference, not part of
+          // a catalogue name. The catalogue cannot verify serving temperature.
+          const warmPreference=/\bgarma[ -]+garam\b/i.test(intent.query??'')
+          const words=(intent.query ?? '').toLowerCase().replace(/\bgarma[ -]+garam\b/g,' ').replace(intent.cuisine?.toLowerCase() ?? '','')
             .replace(/\b(desserts?|office|warm|quick|comforting|and|or|to)\b/g,'').replace(/\b(dosa|idli|biryani|paratha|roti|samosa|uttapam|thali|sandwich|momo|pakora)s\b/g,'$1').split(/\s+/).filter(Boolean)
           const count=quantity ?? (intent.action==='swap'?line!.quantity:1)
           const remaining=Math.min(cart.budget,max_total ?? Infinity,under===undefined?Infinity:under-0.01)-cart.total+
@@ -263,6 +275,10 @@ export function chat(pool:Pool):RequestHandler{
               && words.every(w=>d.name.toLowerCase().includes(w)))
           let options=eligibleMatches.filter(d=>d.price*count<=remaining)
           if(!options.length){
+            if(refining){
+              const context=await suggestContext(cart.city,contextual!.weather)
+              return reply('clarify',context.label+'No matching cuisine options fit your current basket and limits. Review the basket or choose another cuisine. Nothing was changed.')
+            }
             // Only attempt semantic recovery for suspiciously unmatched,
             // low-risk search wording, never for a genuine budget failure or
             // a known named dish with no qualifying catalogue entry.
@@ -304,6 +320,10 @@ export function chat(pool:Pool):RequestHandler{
             if(matching.length)options=matching
             else context.label+='No exact contextual match; showing an eligible alternative. '
           }
+          if(refining){
+            const active=combineConstraints(cart.constraints,constraints)
+            return reply('info',(context?.label??'')+'Here are eligible '+(intent.cuisine??'food')+' options. Choose one to add; your basket has not changed.',{options:options.slice(0,3).map(d=>({...d,request_text:selectionRequest(d.dish_id,active,intent.min_spice??0,ceiling??5)}))})
+          }
           const selection=await choose(options,intent.query ?? intent.cuisine ?? '')
           rankedBy=selection.mode
           if(selection.mode==='local-fallback')turnMode='local-fallback'
@@ -311,7 +331,7 @@ export function chat(pool:Pool):RequestHandler{
           const selectedRestaurant=search.restaurants.find(r=>r.dishes.some(d=>d.dish_id===selected.dish_id))
           const fallbackNote=selection.mode==='local-fallback'?'AI ranking is temporarily unavailable; I used the verified menu filters instead. ':''
           await edit({dish_id:selected.dish_id,quantity:count,...(intent.action==='swap'?{operation:'replace',target:line!.dish_id}:{})})
-          await preview(options.filter(d=>d.dish_id!==selected.dish_id&&selectedRestaurant?.dishes.some(item=>item.dish_id===d.dish_id)).slice(0,3),fallbackNote+(context?.label??''))
+          await preview(options.filter(d=>d.dish_id!==selected.dish_id&&selectedRestaurant?.dishes.some(item=>item.dish_id===d.dish_id)).slice(0,3),fallbackNote+(context?.label??'')+(warmPreference?'Serving temperature cannot be verified from the menu. ':''))
         }catch(e){
           if(!(e instanceof ToolError)) throw e
           const reason=messages[e.message] ?? 'I couldn’t complete this safely. Please review your cart.'

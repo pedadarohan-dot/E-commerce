@@ -25,8 +25,8 @@ export function normalizeHinglish(value:string):string {
     .replace(/\b(\d+)\s*(?:min(?:ute)?s?|minute)\s*(?:mein|me|ke andar|tak)\b/g,'within $1 minutes')
     // “Wo bhi” means “that too” when immediately introducing a limit.
     // Do not erase it from a free-form dish, negation, or referent.
-    .replace(/\b(?:(?:aur|and)\s+)?(?:wo|woh|vo|voh)\s+bhi\s+(?=(?:under|within)\s+\d)/g,' ')
-    .replace(/\b(?:mujhe|mere liye|humko|mujhko)\b/g,' ')
+    .replace(/\b(?:(?:aur|and)\s+)?(?:wo|woh|vo|voh|vah)\s+bhi\s+(?=(?:under|within)\s+\d)/g,' ')
+    .replace(/\b(?:mujhe|mughe|mere liye|humko|mujhko)\b/g,' ')
     .replace(/\b(?:chahiye|chahie|chahye|la do|le aao|mangao|mangwa do|dijiye|de do|karna hai)\b/g,' ')
     .replace(/\baur\b/g,' and ')
     .replace(/\b(?:kuch|khana|hai|hoon|hun|please)\b/g,' ')
@@ -34,7 +34,7 @@ export function normalizeHinglish(value:string):string {
 }
 
 export function isHinglish(raw:string):boolean{
-  return /[\u0900-\u097f]|\b(?:mujhe|mere liye|chahiye|chahie|khana|haan|han|nahi|nahin|bina|rupaye|moongfali|teekha|tikha|kar do|mein|hoon)\b/i.test(raw)
+  return /[\u0900-\u097f]|\b(?:mujhe|mughe|garma garam|mere liye|chahiye|chahie|khana|haan|han|nahi|nahin|bina|rupaye|moongfali|teekha|tikha|kar do|mein|hoon)\b/i.test(raw)
 }
 export function explicitApproval(raw:string):boolean{
   return /^(?:yes|haan|han|ha|ji haan|\u0939\u093e\u0901|\u0939\u093e\u0902)[.!]?$/iu.test(raw.trim())

@@ -10,7 +10,7 @@ try{
   await host.addInitScript(()=>{
     // Simulated browser speech event: verifies draft/permission/fallback UI without a real microphone or cloud audio service.
     class Recognition{
-      start(){setTimeout(()=>{this.onresult?.({resultIndex:0,results:[[{transcript:'Mujhe dosa chahiye'}]]});this.onend?.()},50)}
+      start(){setTimeout(()=>{this.onresult?.({resultIndex:0,results:[[{transcript:'Mughe Garma Garam dosa chahie vah bhi 300 ke andar'}]]});this.onend?.()},50)}
       stop(){this.onend?.()}
       abort(){this.onend?.()}
     }
@@ -26,7 +26,10 @@ try{
   await page.locator('#nav-genie').click()
   await page.locator('#voice-input').click()
   await page.locator('#chat-input').waitFor()
-  await page.waitForFunction(()=>document.getElementById('chat-input').value==='Mujhe dosa chahiye')
+  await page.waitForFunction(()=>document.getElementById('chat-input').value==='Mughe Garma Garam dosa chahie vah bhi 300 ke andar')
+  assert.equal(chatCalls,0)
+  await page.locator('#chat-input').fill('Mujhe Garma Garam dosa chahie vah bhi 300 ke andar')
+  assert.equal(await page.locator('#chat-input').inputValue(),'Mujhe Garma Garam dosa chahie vah bhi 300 ke andar')
   assert.equal(chatCalls,0)
   await page.locator('#chat-input').fill('')
   await page.locator('#profile-open').click()
