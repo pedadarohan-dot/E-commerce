@@ -13,7 +13,9 @@ export function localPeriod(now=new Date()):Period{
 }
 export function contextualRequest(text:string){
   // Opt-in contextual suggestion, never an implicit override of a named dish.
-  const m=text.match(/^(?:(?:suggest|recommend) (?:something|a meal|food) for (?:right )?now|(?:(?:suggest|recommend) (?:something|a meal|food)|what should i eat|what food is good) (?:for|in|based on) (?:(?:today['’]s|the current|the|this) )?weather)(?=\s|[,.!?]|$)/i)
+  const weatherPhrase=String.raw`(?:(?:today['’]s|the current|the|this) )?weather`
+  const request=String.raw`(?:(?:can|could|would) you )?(?:(?:suggest|recommend) (?:something|a meal|food)|what should i eat|what food is good)`
+  const m=text.match(new RegExp(String.raw`^(?:${request} (?:for|in|based on) ${weatherPhrase}|(?:based on|given|considering) ${weatherPhrase}[, ]+${request}|(?:suggest|recommend) (?:something|a meal|food) for (?:right )?now)(?=\s|[,.!?]|$)`,'i'))
   return m?{weather:/weather/i.test(m[0]),rest:text.slice(m[0].length).replace(/^[,.!?\s]+/,'').trim()}:undefined
 }
 type Forecast={temperature:number,code:number}

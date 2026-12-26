@@ -102,3 +102,10 @@ it('normalizes spoken Hindi connectors and bounded number phrases without invent
   expect(parseIntent('Mujhe Tika khana chahiye 300 ke andar').min_spice).toBeUndefined()
   expect(parseIntent('Mujhe teekha khana chahiye wo bhi 300 ke andar bina peanuts')).toMatchObject({allergens:['peanut'],under:300,min_spice:4})
 })
+
+ it('retains dish and spending limit for alternate spoken Hindi transliterations',()=>{
+   for(const text of ['Mujhe Garma Garam dosa chahie vah bhi 300 ke andar','Mughe Garma Garam dosa chahie vah bhi 300 ke andar']){
+     expect(parseIntent(text)).toMatchObject({action:'search',query:'garma garam dosa',under:300,max_total:300})
+   }
+   expect(parseIntent('garma garam dosa')).toMatchObject({action:'search',query:'garma garam dosa'})
+ })

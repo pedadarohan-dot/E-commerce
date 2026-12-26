@@ -21,6 +21,9 @@ it('calculates meal periods in IST and ranks live weather only if present',async
   expect(contextualRequest('suggest something based on the weather at most ₹300')).toEqual({weather:true,rest:'at most ₹300'})
   expect(contextualRequest('what should I eat in this weather, no peanuts')).toEqual({weather:true,rest:'no peanuts'})
   expect(contextualRequest('recommend a meal based on the weather at most ₹300')).toEqual({weather:true,rest:'at most ₹300'})
+  expect(contextualRequest('Can you recommend a meal based on the weather?')).toEqual({weather:true,rest:''})
+  expect(contextualRequest('Based on the weather, what should I eat?')).toEqual({weather:true,rest:''})
+  expect(contextualRequest('Based on the weather, what should I eat under 300, no peanuts?')).toEqual({weather:true,rest:'under 300, no peanuts?'})
   expect(contextualRequest('what food is good for this weather?')).toEqual({weather:true,rest:''})
   expect(contextualRequest('what food is good for this weather in Delhi')).toEqual({weather:true,rest:'in Delhi'})
   expect(contextualRequest('do not recommend food for this weather')).toBeUndefined()
@@ -157,6 +160,13 @@ it('handles the reported Hyderabad Hindi request like English and clarifies ambi
       if(original===undefined)original=result.done.cart.lines
       else expect(result.done.cart.lines).toEqual(original)
     }
+    for(const phrase of ['Mujhe Garma Garam dosa chahie vah bhi 300 ke andar','Mughe Garma Garam dosa chahie vah bhi 300 ke andar','garma garam dosa under 300']){
+      const spoken=await turn(await user(),phrase)
+      expect(spoken.done).toMatchObject({outcome:'preview',preview:true,cart:{constraints:{under:300,max_total:300}}})
+      expect(spoken.done.cart.total).toBeLessThan(300)
+      expect(spoken.done.cart.lines[0].name.toLowerCase()).toContain('dosa')
+      expect(spoken.reply).toContain('Serving temperature cannot be verified')
+    }
     const ambiguous=await turn(await user(),'Mujhe Tika khana chahiye 300 ke andar')
     expect(ambiguous.done).toMatchObject({outcome:'clarify',preview:false,cart:{lines:[]}})
     expect(ambiguous.reply).toContain('teekha (spicy food) or tikka')
@@ -184,6 +194,17 @@ it('handles the reported Hyderabad Hindi request like English and clarifies ambi
     expect(rephrased.done).toMatchObject({outcome:'preview',cart:{constraints:{max_total:300,allergens:['peanut']}}})
     expect(rephrased.done.cart.total).toBeLessThanOrEqual(300)
     expect(rephrased.reply).toContain('Weather: Open-Meteo.')
+    const refinementToken=await user()
+    const first=await turn(refinementToken,'Can you recommend a meal based on the weather? under 300')
+    expect(first.done.outcome).toBe('preview')
+    expect(first.reply).toContain('Weather: Open-Meteo.')
+    expect((await turn(refinementToken,'Indian')).done.outcome).toBe('clarify')
+    const refinement=await turn(refinementToken,'South Indian')
+    expect(['info','clarify']).toContain(refinement.done.outcome)
+    expect(refinement.reply).toContain('Weather: Open-Meteo.')
+    expect(refinement.done.cart.lines).toEqual(first.done.cart.lines)
+    expect(refinement.done.preview).toBe(false)
+    expect(refinement.events.some(e=>e.name==='add_to_cart')).toBe(false)
   }finally{vi.unstubAllGlobals();vi.unstubAllEnvs();server.closeAllConnections();server.close();await pool.end()}
 },60000)
 
