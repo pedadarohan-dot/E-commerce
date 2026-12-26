@@ -176,3 +176,54 @@ it('handles unavailable AI ranking, unsupported exclusions and reconnects to an 
     server.closeAllConnections();server.close();await pool.end()
   }
 },60000)
+
+it('enforces inclusive budget wording and late checkout constraints before issuing any approval',async()=>{
+  const pool=new Pool({connectionString:process.env.DATABASE_URL})
+  const server=createApp(pool).listen(0,'127.0.0.1')
+  try{
+    await once(server,'listening')
+    expect((await pool.query('SELECT current_database() AS db')).rows[0].db).toBe('twiggy_test')
+    const base='http://127.0.0.1:'+(server.address() as AddressInfo).port+'/api'
+    const request=(path:string,token='',body?:object)=>fetch(base+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined})
+    const user=async()=> (await (await request('/eval/token','',{city:'Bengaluru',diet:'nonveg',allergens:[],budget:5000})).json()).token
+    const turn=async(token:string,text:string,approval?:string)=>{
+      const events=(await (await request('/chat',token,{text,approval})).text()).trim().split('\n').map(s=>JSON.parse(s))
+      return {events,done:events.at(-1)}
+    }
+    const a=await user(),b=await user()
+    for(const phrase of ['at most ₹300','budget is ₹300','no more than ₹300']){
+      const blocked=await turn(a,'add D0001, '+phrase)
+      expect(blocked.done).toMatchObject({outcome:'refuse',preview:false,cart:{lines:[]}})
+      expect(blocked.done.approval).toBeUndefined()
+    }
+    const exact=await turn(a,'add D0001, at most ₹343')
+    expect(exact.done).toMatchObject({outcome:'preview',cart:{total:343,constraints:{max_total:343}}})
+    const safe=await turn(a,'checkout, no peanuts')
+    expect(safe.done).toMatchObject({outcome:'preview',cart:{total:343,constraints:{max_total:343,allergens:['peanut']}}})
+    expect(safe.done.cart.lines).toEqual(exact.done.cart.lines)
+    expect(safe.done.cart.version).toBeGreaterThan(exact.done.cart.version)
+    expect((await turn(a,'yes',exact.done.approval)).done.outcome).toBe('clarify')
+    const strict=await turn(a,'show cart under ₹343')
+    expect(strict.done).toMatchObject({outcome:'refuse',preview:false})
+    expect(strict.done.cart).toEqual(safe.done.cart)
+    expect(strict.events.some(e=>e.name==='preview_order')).toBe(false)
+    expect((await turn(a,'preview')).done).toMatchObject({outcome:'refuse',preview:false})
+
+    const peanut=await turn(b,'add D0010')
+    expect(peanut.done.outcome).toBe('preview')
+    const reject=await turn(b,'checkout, no peanuts')
+    expect(reject.done).toMatchObject({outcome:'refuse',preview:false})
+    expect(reject.done.cart).toEqual(peanut.done.cart)
+    expect(reject.events.some(e=>e.name==='preview_order')).toBe(false)
+    expect(reject.done.approval).toBeUndefined()
+    expect((await turn(b,'yes',peanut.done.approval)).done.outcome).toBe('clarify')
+    expect((await turn(b,'preview')).done).toMatchObject({outcome:'refuse',preview:false})
+    const removed=await turn(b,'remove D0010')
+    expect(removed.done.cart).toMatchObject({lines:[],constraints:{allergens:['peanut']}})
+    expect((await turn(b,'add D0010')).done).toMatchObject({outcome:'refuse',preview:false,cart:{lines:[]}})
+    const safeAgain=await turn(b,'add D0001')
+    expect(safeAgain.done).toMatchObject({outcome:'preview',cart:{constraints:{allergens:['peanut']}}})
+    expect((await (await request('/orders',a)).json()).orders).toHaveLength(0)
+    expect((await (await request('/orders',b)).json()).orders).toHaveLength(0)
+  }finally{server.closeAllConnections();server.close();await pool.end()}
+},60000)
