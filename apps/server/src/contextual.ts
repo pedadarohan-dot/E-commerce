@@ -13,7 +13,7 @@ export function localPeriod(now=new Date()):Period{
 }
 export function contextualRequest(text:string){
   // Opt-in contextual suggestion, never an implicit override of a named dish.
-  const m=text.match(/^suggest (?:something|a meal|food) (?:for (?:right )?now|for (?:today's|the current) weather)(?=\s|[.!?]|$)/i)
+  const m=text.match(/^suggest (?:something|a meal|food) (?:for (?:right )?now|(?:for|based on) (?:(?:today['’]s|the current|the) )?weather)(?=\s|[.!?]|$)/i)
   return m?{weather:/weather/i.test(m[0]),rest:text.slice(m[0].length).replace(/^[,\s]+/,'').trim()}:undefined
 }
 type Forecast={temperature:number,code:number}

@@ -110,7 +110,11 @@ function useFocusMode(){
 
 function VoiceControls({draft,busy,lastReply}){
   const [listening,setListening]=useState(false)
-  const [language,setLanguage]=useState('en-IN')
+  const [language,setLanguage]=useState(()=>{
+    try{const saved=window.sessionStorage.getItem('twiggy-voice-language');if(saved==='en-IN'||saved==='hi-IN')return saved}catch{ /* optional preference */ }
+    return /^hi(?:-|$)/i.test(window.navigator.language)?'hi-IN':'en-IN'
+  })
+  const voiceLocale=language==='hi-IN'?'Hindi':'English'
   const [status,setStatus]=useState('')
   const [voiceError,setVoiceError]=useState(false)
   const [speaking,setSpeaking]=useState(false)
@@ -140,7 +144,7 @@ function VoiceControls({draft,busy,lastReply}){
     }
     rec.onerror=()=>{if(alive.current&&current.current===rec){setVoiceError(true);setStatus('Speech unavailable. Try typing instead.')}}
     rec.onend=()=>{if(alive.current&&current.current===rec){current.current=null;setListening(false)}}
-    try{current.current=rec;rec.start();setListening(true);setStatus('Listening. Tap Stop to finish.')}
+    try{current.current=rec;rec.start();setListening(true);setStatus('Listening in '+voiceLocale+'. Tap Stop to finish.')}
     catch{current.current=null;setListening(false);setVoiceError(true);setStatus('Microphone unavailable. Try typing instead.')}
   }
   function speak(){
@@ -154,9 +158,9 @@ function VoiceControls({draft,busy,lastReply}){
   }
   return <div className="voice-controls">
     <div className="voice-actions">
-      {Speech?<><Button type="button" id="voice-input" glass disabled={busy} aria-pressed={listening} title="Dictate a draft using browser speech" onClick={record}>
+      {Speech?<><Button type="button" id="voice-input" glass disabled={busy} aria-pressed={listening} title={'Dictate a draft in '+voiceLocale+' using browser speech'} onClick={record}>
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/></svg>{listening?'Stop':'Speak'}</Button>
-      <select aria-label="Speech language" value={language} disabled={listening} onChange={e=>setLanguage(e.target.value)}><option value="en-IN">English</option><option value="hi-IN">Hindi</option></select></>:<small>Voice input unavailable here. Type instead.</small>}
+      <select aria-label="Speech language" title="Choose the language before speaking" value={language} disabled={listening||busy} onChange={e=>{const value=e.target.value;setLanguage(value);try{window.sessionStorage.setItem('twiggy-voice-language',value)}catch{ /* optional preference */ }}}><option value="en-IN">Voice: English</option><option value="hi-IN">Voice: Hindi</option></select></>:<small>Voice input unavailable here. Type instead.</small>}
       {canSpeak&&lastReply&&<Button type="button" id="voice-output" glass disabled={busy||listening} aria-pressed={speaking} onClick={speak}>{speaking?'Stop reading':'Read reply'}</Button>}
     </div>
     <small role="status" className={voiceError?'voice-error':'sr-only'}>{status}</small>
@@ -217,7 +221,7 @@ function ChatExperience({g,text,setText,draft,submit,history,navigate,open}){
       </div>}
       <div id="messages" role="log" aria-label="Conversation">{visibleMessages.map(m=>m.kind==='you'?<article key={m.id} className="chat-turn human-turn"><span className="sr-only">You</span><p className="you">{m.text}</p></article>:m.kind==='notice'?<p className="notice" key={m.id}><Icon name="check"/>{m.text}</p>:<article key={m.id} className="chat-turn assistant-turn"><div className="assistant-identity"><GenieMark/><span>Genie</span></div><p className="genie">{m.text}{m.text.includes("Weather: Open-Meteo.")&&<small><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather source</a></small>}</p></article>)}</div>
       <Trace trace={g.trace} busy={g.busy}/>
-      {g.options.length>0&&<div className="chat-options" aria-label="Suggested dishes">{g.options.map(o=><button className="option" key={o.dish_id} disabled={g.busy} onClick={()=>g.sendChat("add "+o.dish_id)}><span>{o.name}</span><small>{o.eta_minutes} min</small><strong>{money(o.price)} <span aria-hidden="true">+</span></strong></button>)}</div>}
+      {g.options.length>0&&<div className="chat-options" aria-label="Suggested dishes">{g.options.map(o=><button className="option" key={o.dish_id} disabled={g.busy} onClick={()=>g.sendChat(o.request_text??("add "+o.dish_id))}><span>{o.name}</span><small>{o.eta_minutes} min</small><strong>{money(o.price)} <span aria-hidden="true">+</span></strong></button>)}</div>}
     </div>
     <div className="genie-composer-zone"><form id="chat-form" className="genie-composer" onSubmit={submit} data-glass-host="">
       <GlassLayer surface="liquid" tint={.84} blur={13} optics={{rimShine:.7,borderAlpha:.3}} swell={false} pull={false}/>
