@@ -19,6 +19,12 @@ it('calculates meal periods in IST and ranks live weather only if present',async
   expect(contextualRequest('suggest something for weather')).toEqual({weather:true,rest:''})
   expect(contextualRequest('suggest a meal for the weather without peanuts')).toEqual({weather:true,rest:'without peanuts'})
   expect(contextualRequest('suggest something based on the weather at most ₹300')).toEqual({weather:true,rest:'at most ₹300'})
+  expect(contextualRequest('what should I eat in this weather, no peanuts')).toEqual({weather:true,rest:'no peanuts'})
+  expect(contextualRequest('recommend a meal based on the weather at most ₹300')).toEqual({weather:true,rest:'at most ₹300'})
+  expect(contextualRequest('what food is good for this weather?')).toEqual({weather:true,rest:''})
+  expect(contextualRequest('what food is good for this weather in Delhi')).toEqual({weather:true,rest:'in Delhi'})
+  expect(contextualRequest('do not recommend food for this weather')).toBeUndefined()
+  expect(contextualRequest('recommend chicken for weather')).toBeUndefined()
   expect(contextualRequest('order a dosa')).toBeUndefined()
   expect(contextualRequest('order a dosa for weather')).toBeUndefined()
   expect(contextualRequest('suggest dosa for weather')).toBeUndefined()
@@ -174,6 +180,10 @@ it('handles the reported Hyderabad Hindi request like English and clarifies ambi
     expect(sent.searchParams.get('latitude')).toBe('17.39')
     expect(sent.searchParams.get('longitude')).toBe('78.49')
     expect([...sent.searchParams.keys()].sort()).toEqual(['current','latitude','longitude','timezone'])
+    const rephrased=await turn(await user(),'What should I eat in this weather at most ₹300, no peanuts')
+    expect(rephrased.done).toMatchObject({outcome:'preview',cart:{constraints:{max_total:300,allergens:['peanut']}}})
+    expect(rephrased.done.cart.total).toBeLessThanOrEqual(300)
+    expect(rephrased.reply).toContain('Weather: Open-Meteo.')
   }finally{vi.unstubAllGlobals();vi.unstubAllEnvs();server.closeAllConnections();server.close();await pool.end()}
 },60000)
 
