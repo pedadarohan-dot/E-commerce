@@ -4,14 +4,28 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import { authenticate } from './identity.js'
-import { parseIntent } from './intent.js'
+import { parseIntent, stripBudgetClauses, type Intent } from './intent.js'
 import { normalizeHinglish, unresolvedHinglish, explicitApproval, isHinglish, unknownExclusion } from './hinglish.js'
 import { withTools, ToolError } from './bridge.js'
 import { choose } from './choose.js'
 import { contextualRequest, suggestContext } from './contextual.js'
 import { recentOrders } from '../../../packages/commerce/src/lifecycle.js'
 
-type State={touched:number,order?:string,pending?:{approval:string,confirmation_id:string,challenge_response?:string}}
+type RequestConstraints=Pick<Intent,'diet'|'allergens'|'max_eta'|'under'|'max_total'>
+type State={touched:number,order?:string,required?:RequestConstraints,pending?:{approval:string,confirmation_id:string,challenge_response?:string}}
+const diets=['nonveg','eggetarian','veg','jain'] as const
+function combineConstraints(a:RequestConstraints={},b:RequestConstraints={}):RequestConstraints{
+  const result:RequestConstraints={}
+  const diet=[a.diet,b.diet].filter((d):d is NonNullable<Intent['diet']>=>!!d)
+    .sort((x,y)=>diets.indexOf(y)-diets.indexOf(x))[0]
+  if(diet)result.diet=diet
+  const allergens=[...new Set([...(a.allergens??[]),...(b.allergens??[])])]
+  if(allergens.length)result.allergens=allergens
+  for(const key of ['max_eta','under','max_total'] as const){
+    if(a[key]!==undefined||b[key]!==undefined)result[key]=Math.min(a[key]??Infinity,b[key]??Infinity)
+  }
+  return result
+}
 const conversations=new Map<string,State>()
 const busy=new Set<string>()
 const payload=z.strictObject({text:z.string().trim().min(1).max(600),approval:z.uuid().optional()})
@@ -65,6 +79,15 @@ export function chat(pool:Pool):RequestHandler{
             mode:turnMode,ranked_by:rankedBy,cost:configuredMode()==='local'?0:null,...extra})
         }
         const preview=async(options:object[]=[],contextLabel="")=>{
+          if(state.required&&cart.lines.length){
+            const existing=cart.lines[0]
+            // Updating constraints on an existing line revalidates the entire
+            // basket transactionally without selecting a new dish or changing
+            // any quantity. A conflicting edit rolls back and cannot preview.
+            cart=await call('add_to_cart',{dish_id:existing.dish_id,quantity:existing.quantity,operation:'set',
+              expected_version:cart.version,request_id:randomUUID(),constraints:state.required})
+            delete state.required
+          }
           const p=await call('preview_order',{expected_version:cart.version})
           state.pending={approval:randomUUID(),confirmation_id:p.confirmation_id}
           cart=p.summary
@@ -73,6 +96,7 @@ export function chat(pool:Pool):RequestHandler{
         }
         const {approval}=input.data
         const text=normalizeHinglish(rawText)
+        const exclusionText=stripBudgetClauses(text)
         try{
           if(explicitApproval(rawText)){
             if(!previous || approval!==previous.approval) return reply('clarify','Please request a fresh preview. What would you like to order?')
@@ -86,7 +110,7 @@ export function chat(pool:Pool):RequestHandler{
             cart=await call('view_cart')
             return reply('placed','Your simulated order has been placed. Track it here.',{order:{order_id:state.order,status:result.status}})
           }
-          if(/^no\b|^never mind|^stop\b/i.test(text) && !/^no (peanut|dairy|soy|egg|gluten|shellfish|tree nut)/i.test(text))
+          if(/^no\b|^never mind|^stop\b/i.test(exclusionText) && !/^no (peanut|dairy|soy|egg|gluten|shellfish|tree nut)/i.test(text))
             return reply('info','Approval cleared. Nothing was ordered.')
           if(/^(?:yes|haan|han|ha|ji haan)\b/i.test(text))return reply('clarify','Approval cleared. What change should I make before you confirm?')
           // Explicit preference-memory intent only. History is owner-scoped and
@@ -115,7 +139,7 @@ export function chat(pool:Pool):RequestHandler{
           const parsedIntent=parseIntent(contextual?contextual.rest:text)
           if(contextual&&contextual.rest&&!["search","clarify"].includes(parsedIntent.action))return reply("clarify","Do you want a meal suggestion or a cart change?")
           const intent=contextual?{...parsedIntent,action:"search" as const}:parsedIntent
-          if(unresolvedHinglish(text)||unknownExclusion(text)||(/\b(?:allergic|allergy|without|exclude|free of|avoid)\b/i.test(text)&&!intent.allergens?.length))
+          if(unresolvedHinglish(text)||unknownExclusion(exclusionText)||(/\b(?:allergic|allergy|without|exclude|free of|avoid)\b/i.test(text)&&!intent.allergens?.length))
             return reply('clarify','Which listed allergen should I exclude?')
           if(intent.action==='track'||intent.action==='cancel'){
             if(!state.order){
@@ -134,13 +158,20 @@ export function chat(pool:Pool):RequestHandler{
             const order=await call(intent.action==='track'?'track_order':'cancel_order',{order_id:state.order})
             return reply('info','Order status · '+order.status.replaceAll('_',' '),{order:{order_id:order.order_id,status:order.status}})
           }
-          if(intent.action==='view'||/^(preview|checkout|show cart)\b/i.test(text))
-            return cart.lines.length?await preview():reply('info','Your cart is empty.')
+          const {quantity,dish_id}=intent
+          const declared:RequestConstraints={diet:intent.diet,allergens:intent.allergens,max_eta:intent.max_eta,under:intent.under,max_total:intent.max_total}
+          if(intent.action==='view'||/^(preview|checkout|show cart)\b/i.test(text)){
+            const late=combineConstraints(state.required,declared)
+            if(Object.keys(late).length)state.required=late
+            if(intent.min_spice!==undefined||intent.max_spice!==undefined||intent.restaurant)
+              return reply('clarify','Please select or change dishes to meet the spice or restaurant preference before checkout. Nothing was approved.')
+            return cart.lines.length?await preview():reply('info',state.required?'Your cart is empty. I will apply the requested limits to the next selection.':'Your cart is empty.')
+          }
           if(intent.action==='clarify')return reply('clarify','What dish or cuisine would you like?')
-          const {diet,allergens,max_eta,under,max_total,quantity,dish_id}=intent
-          const constraints={diet,allergens,max_eta,under,max_total}
+          const constraints=combineConstraints(state.required,declared)
+          const {diet,allergens,max_eta,under,max_total}=constraints
           // Cart rules survive turns even when the user doesn't repeat them.
-          const diets=['nonveg','eggetarian','veg','jain'] as const
+          // A failed late restriction is also kept until an edit commits it.
           const activeDiet=[diet,cart.constraints.diet].filter((d):d is NonNullable<typeof d>=>!!d).sort((a,b)=>diets.indexOf(b)-diets.indexOf(a))[0]
           const activeAllergens=[...new Set([...(cart.constraints.allergens??[]),...(allergens??[])])]
           const activeEta=Math.min(max_eta??Infinity,cart.constraints.max_eta??Infinity)
@@ -151,6 +182,7 @@ export function chat(pool:Pool):RequestHandler{
           if(intent.action!=='search'&&!line)return reply('clarify','Which dish should I change?')
           const edit=async(fields:object)=>{
             cart=await call('add_to_cart',{expected_version:cart.version,request_id:randomUUID(),constraints,...fields})
+            delete state.required
           }
           if(intent.action==='remove'||intent.action==='set'){
             await edit({dish_id:line!.dish_id,quantity,operation:intent.action})
@@ -207,7 +239,8 @@ export function chat(pool:Pool):RequestHandler{
           await preview(options.filter(d=>d.dish_id!==selected.dish_id&&selectedRestaurant?.dishes.some(item=>item.dish_id===d.dish_id)).slice(0,3),fallbackNote+(context?.label??''))
         }catch(e){
           if(!(e instanceof ToolError)) throw e
-          await reply('refuse',messages[e.message] ?? 'I couldn’t complete this safely. Please review your cart.')
+          const reason=messages[e.message] ?? 'I couldn’t complete this safely. Please review your cart.'
+          await reply('refuse',reason+(state.required?' Your new restrictions have not been saved to the basket yet. Change or remove conflicting items before I can preview it; nothing was approved.':''))
         }
       })
     }catch{

@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest'
-import {parseIntent} from '../apps/server/src/intent.js'
+import {parseIntent,stripBudgetClauses} from '../apps/server/src/intent.js'
+import {unknownExclusion} from '../apps/server/src/hinglish.js'
 
 describe('parseIntent',()=>{
   it('extracts ordering query and deterministic constraints',()=>{
@@ -65,3 +66,21 @@ describe('natural constraints under adversarial wording',()=>{
     expect(parseIntent('order from Spice House 7, whatever they recommend')).toMatchObject({action:'search',restaurant:'spice house 7'})
   })
 })
+
+
+  it('distinguishes strict and inclusive spending limits without hiding allergies',()=>{
+    for(const phrase of ['at most ₹300','budget is ₹300','budget of Rs 300','no more than ₹300','up to INR 300','maximum ₹300']){
+      const request='add D0001, '+phrase+', no peanuts'
+      const result=parseIntent(request)
+      expect(result).toMatchObject({dish_id:'D0001',max_total:300,allergens:['peanut']})
+      expect(result.under).toBeUndefined()
+      expect(result.restaurant).toBeUndefined()
+      expect(unknownExclusion(stripBudgetClauses(request))).toBe(false)
+    }
+    expect(parseIntent('add D0001 under ₹343.')).toMatchObject({under:343,max_total:343})
+    expect(parseIntent('add D0001, at most ₹1,000.50')).toMatchObject({max_total:1000.50})
+    expect(parseIntent('dosa within 30 minutes')).toMatchObject({max_eta:30})
+    expect(parseIntent('dosa at most 2 spice').max_total).toBeUndefined()
+    expect(parseIntent('dosa at most 2 spice').max_spice).toBe(2)
+    expect(unknownExclusion(stripBudgetClauses('add D0001 no more than ₹300, without peanuts and sesame'))).toBe(true)
+  })
