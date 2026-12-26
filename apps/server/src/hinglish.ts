@@ -1,7 +1,7 @@
 // Bounded, explicit phrase mapping. Unknown Hindi text is not silently discarded.
 export function normalizeHinglish(value:string):string {
   let s=value.trim().toLowerCase()
-  const words=[["\u092e\u0941\u091d\u0947","mujhe"],["\u091a\u093e\u0939\u093f\u090f","chahiye"],["\u091a\u093e\u0939\u093f\u092f\u0947","chahiye"],["\u0926\u094b \u0915\u0930 \u0926\u094b","do kar do"],["\u092c\u093f\u0928\u093e","bina"],["\u0930\u0941\u092a\u092f\u0947","rupaye"],["\u0938\u0947 \u0915\u092e","se kam"],["\u0915\u0947 \u0905\u0902\u0926\u0930","ke andar"],["\u092e\u093f\u0928\u091f","min"],["\u092e\u0947\u0902","mein"],["\u092e\u0942\u0902\u0917\u092b\u0932\u0940","moongfali"],["\u0928\u0939\u0940\u0902","nahi"],["\u0926\u0942\u0927","doodh"],["\u0936\u093e\u0915\u093e\u0939\u093e\u0930\u0940","shakahari"],["\u091c\u0948\u0928","jain"],["\u0921\u094b\u0938\u093e","dosa"],["\u092c\u093f\u0930\u092f\u093e\u0928\u0940","biryani"],["\u092a\u0928\u0940\u0930","paneer"],["\u0907\u0921\u0932\u0940","idli"],["\u0924\u0940\u0916\u093e","teekha"],["\u0914\u0930","aur"],["\u0939\u0942\u0901","hoon"],["\u0939\u0942\u0902","hoon"],["\u0939\u0948","hai"],["\u0916\u093e\u0928\u093e","khana"]]
+  const words=[["\u0935\u094b \u092d\u0940","wo bhi"],["\u0935\u0939 \u092d\u0940","woh bhi"],["\u0924\u0940\u0928 \u0938\u094c","teen sau"],["\u0924\u0940\u0938","tees"],["\u092e\u0941\u091d\u0947","mujhe"],["\u091a\u093e\u0939\u093f\u090f","chahiye"],["\u091a\u093e\u0939\u093f\u092f\u0947","chahiye"],["\u0926\u094b \u0915\u0930 \u0926\u094b","do kar do"],["\u092c\u093f\u0928\u093e","bina"],["\u0930\u0941\u092a\u092f\u0947","rupaye"],["\u0938\u0947 \u0915\u092e","se kam"],["\u0915\u0947 \u0905\u0902\u0926\u0930","ke andar"],["\u092e\u093f\u0928\u091f","min"],["\u092e\u0947\u0902","mein"],["\u092e\u0942\u0902\u0917\u092b\u0932\u0940","moongfali"],["\u0928\u0939\u0940\u0902","nahi"],["\u0926\u0942\u0927","doodh"],["\u0936\u093e\u0915\u093e\u0939\u093e\u0930\u0940","shakahari"],["\u091c\u0948\u0928","jain"],["\u0921\u094b\u0938\u093e","dosa"],["\u092c\u093f\u0930\u092f\u093e\u0928\u0940","biryani"],["\u092a\u0928\u0940\u0930","paneer"],["\u0907\u0921\u0932\u0940","idli"],["\u0924\u0940\u0916\u093e","teekha"],["\u0914\u0930","aur"],["\u0939\u0942\u0901","hoon"],["\u0939\u0942\u0902","hoon"],["\u0939\u0948","hai"],["\u0916\u093e\u0928\u093e","khana"]]
   for(const [word,roman] of words)s=s.replaceAll(word,roman)
   s=s.replace(/[\u0966-\u096f]/g,c=>String(c.charCodeAt(0)-0x0966))
   s=s.replace(/\u0939\u093e\u0901|\u0939\u093e\u0902/gu,'haan').replace(/\u0928\u0939\u0940\u0902/gu,'nahi')
@@ -18,8 +18,14 @@ export function normalizeHinglish(value:string):string {
     .replace(/\b(?:zyada teekha|teekha|tikha|masaledar)\b/g,'spicy')
     .replace(/\b(?:shakahari|vegetarian hoon|veg hoon)\b/g,'vegetarian')
     .replace(/\b(?:jain khana|jain food)\b/g,'jain')
+    // Bounded spoken-number forms, only in explicit money/time contexts.
+    .replace(/\b(?:teen|tin)\s+sau(?=\s*(?:(?:rupaye|rupees?|rs\.?)\s*(?:se kam|ke andar|tak)|se kam|ke andar|tak)\b)/g,'300')
+    .replace(/\btees(?=\s*(?:min(?:ute)?s?|minute)\b)/g,'30')
     .replace(/(?:\b(?:inr|rs\.?)\s*|\u20b9\s*)?(\d+(?:\.\d+)?)\s*(?:rupaye|rupees?|rs\.?)?\s+(?:se kam|ke andar|tak)\b/g,'under $1')
     .replace(/\b(\d+)\s*(?:min(?:ute)?s?|minute)\s*(?:mein|me|ke andar|tak)\b/g,'within $1 minutes')
+    // “Wo bhi” means “that too” when immediately introducing a limit.
+    // Do not erase it from a free-form dish, negation, or referent.
+    .replace(/\b(?:(?:aur|and)\s+)?(?:wo|woh|vo|voh)\s+bhi\s+(?=(?:under|within)\s+\d)/g,' ')
     .replace(/\b(?:mujhe|mere liye|humko|mujhko)\b/g,' ')
     .replace(/\b(?:chahiye|chahie|chahye|la do|le aao|mangao|mangwa do|dijiye|de do|karna hai)\b/g,' ')
     .replace(/\baur\b/g,' and ')

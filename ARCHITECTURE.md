@@ -12,7 +12,7 @@ flowchart LR
   REST --> Commerce
   Commerce --> DB[(PostgreSQL)]
   Worker[Simulator] --> DB
-  Chat -. optional shortlist only .-> Gemini
+  Chat -. optional shortlist or screened food fragment .-> Gemini
 ```
 
 Express serves the static browser app, API, chat stream and stateless MCP transport in one process. Node listens only after catalogue and migration checks. Browser chat never calls a private order service. Each turn opens an authenticated SDK client on a fixed loopback endpoint. For cookie sessions the server issues a two-minute bearer for the verified account, then deletes its digest when the turn ends. For demo users it forwards the authenticated bearer. A client cannot supply an owner ID or choose the server URL.
@@ -21,7 +21,7 @@ Express serves the static browser app, API, chat stream and stateless MCP transp
 
 The local parser extracts dish words, city-independent preferences, quantities and constraints. A missing referent triggers one question. A single matching line permits a quantity change or swap. For a milder replacement the agent reads the current spice level and searches below it. Search and mutations use the same eligibility services. The server keeps request restrictions on the versioned cart, including after later turns omit them. Restaurant descriptions never enter the response or ranking context.
 
-In local mode the agent chooses from ranked matches. Optional Gemini mode streams a shortlist index from the configured model. Only a validated index can select a dish. A missing key, quota refusal or malformed response stops that search before mutation. This mode does not provide unrestricted language understanding. The model cannot approve an order. Chat streams real tool results as summaries and sends server-rendered reply text incrementally. It never exposes approval credentials in tool traces.
+In local mode the agent chooses from ranked matches. Optional Gemini mode streams a shortlist index from the configured model. Only a validated index can select a dish. A missing key, quota refusal or malformed response stops that search before mutation. This mode does not provide unrestricted language understanding. The model cannot approve an order. A bounded, optional semantic recovery request may send only a screened residual food-preference fragment when a positive search phrase is unclear. It rejects control/private/safety-bearing wording, validates a strict proposal schema, preserves deterministic constraints, and never writes a cart or issues approval from model output. Residual script requires restatement; clear positive proposals can offer independently filtered choices for explicit selection, with tighter constraints enforced by the existing cart mutation. The local deterministic path does not call the provider. Chat streams real tool results as summaries and sends server-rendered reply text incrementally. It never exposes approval credentials in tool traces.
 
 ```mermaid
 sequenceDiagram

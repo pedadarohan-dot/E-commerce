@@ -8,6 +8,7 @@ import { parseIntent, stripBudgetClauses, type Intent } from './intent.js'
 import { normalizeHinglish, unresolvedHinglish, explicitApproval, isHinglish, unknownExclusion } from './hinglish.js'
 import { withTools, ToolError } from './bridge.js'
 import { choose } from './choose.js'
+import { semanticFragment, interpretPreference, type SemanticProposal } from './semantic.js'
 import { contextualRequest, suggestContext } from './contextual.js'
 import { recentOrders } from '../../../packages/commerce/src/lifecycle.js'
 
@@ -25,6 +26,31 @@ function combineConstraints(a:RequestConstraints={},b:RequestConstraints={}):Req
     if(a[key]!==undefined||b[key]!==undefined)result[key]=Math.min(a[key]??Infinity,b[key]??Infinity)
   }
   return result
+}
+function describeProposal(p:SemanticProposal,c:RequestConstraints){
+  const parts=[p.query??p.cuisine??'a food recommendation']
+  if(p.min_spice!==undefined)parts.push('spice level at least '+p.min_spice+'/5')
+  if(p.max_spice!==undefined)parts.push('spice level at most '+p.max_spice+'/5')
+  if(c.diet)parts.push(c.diet+' diet')
+  if(c.allergens?.length)parts.push('without '+c.allergens.join(', '))
+  if(c.under!==undefined)parts.push('under ₹'+c.under)
+  if(c.max_total!==undefined&&(c.under===undefined||c.max_total<c.under))parts.push('at most ₹'+c.max_total)
+  if(c.max_eta!==undefined)parts.push('within '+c.max_eta+' minutes')
+  return parts.join(', ')
+}
+// A displayed suggestion is selectable, not an order. Include its typed
+// constraints in the user's next explicit Add message as well as conversation
+// state so a server restart cannot silently drop them.
+function selectionRequest(dishId:string,c:RequestConstraints,minSpice:number,maxSpice:number){
+  const parts=['add '+dishId]
+  if(c.under!==undefined)parts.push('under ₹'+c.under)
+  if(c.max_total!==undefined&&(c.under===undefined||c.max_total<c.under))parts.push('at most ₹'+c.max_total)
+  if(c.max_eta!==undefined)parts.push('within '+c.max_eta+' minutes')
+  if(c.diet)parts.push(c.diet)
+  if(minSpice>0)parts.push('minimum '+minSpice+' spice')
+  if(maxSpice<5)parts.push('maximum '+maxSpice+' spice')
+  if(c.allergens?.length)parts.push('without '+c.allergens.map(a=>a.replaceAll('_',' ')).join(', '))
+  return parts.join(', ')
 }
 const conversations=new Map<string,State>()
 const busy=new Set<string>()
@@ -113,6 +139,8 @@ export function chat(pool:Pool):RequestHandler{
           if(/^no\b|^never mind|^stop\b/i.test(exclusionText) && !/^no (peanut|dairy|soy|egg|gluten|shellfish|tree nut)/i.test(text))
             return reply('info','Approval cleared. Nothing was ordered.')
           if(/^(?:yes|haan|han|ha|ji haan)\b/i.test(text))return reply('clarify','Approval cleared. What change should I make before you confirm?')
+          if(/^indian(?: cuisine)?[.!?]?$/i.test(text))
+            return reply('clarify','Would you prefer North Indian or South Indian cuisine? Nothing was added.')
           // Explicit preference-memory intent only. History is owner-scoped and
           // no saved dish is added automatically; current eligibility is rechecked
           // by the same MCP menu and add tools as any new selection.
@@ -139,8 +167,27 @@ export function chat(pool:Pool):RequestHandler{
           const parsedIntent=parseIntent(contextual?contextual.rest:text)
           if(contextual&&contextual.rest&&!["search","clarify"].includes(parsedIntent.action))return reply("clarify","Do you want a meal suggestion or a cart change?")
           const intent=contextual?{...parsedIntent,action:"search" as const}:parsedIntent
-          if(unresolvedHinglish(text)||unknownExclusion(exclusionText)||(/\b(?:allergic|allergy|without|exclude|free of|avoid)\b/i.test(text)&&!intent.allergens?.length))
+          const declared:RequestConstraints={diet:intent.diet,allergens:intent.allergens,max_eta:intent.max_eta,under:intent.under,max_total:intent.max_total}
+          if(unknownExclusion(exclusionText)||(/\b(?:allergic|allergy|without|exclude|free of|avoid)\b/i.test(text)&&!intent.allergens?.length))
             return reply('clarify','Which listed allergen should I exclude?')
+          // A literal "Tika" from speech can mean teekha or tikka. Don't
+          // guess; neither reading is permission to change the basket.
+          if((intent.action==='search'||intent.action==='clarify')&&/\btika\b/i.test(intent.query??''))
+            return reply('clarify','Did you mean teekha (spicy food) or tikka? Please choose one and repeat any limits. Nothing was added.')
+          if(unresolvedHinglish(text)){
+            // Residual Hindi may hide a negation or safety term. A bounded
+            // model can suggest a translation, but we require a clear restated
+            // request before searching or writing anything.
+            const fragment=semanticFragment(rawText,text,intent)
+            const interpreted=fragment?.residualScript?await interpretPreference(fragment):undefined
+            if(interpreted?.status==='suggest'){
+              const known=combineConstraints(state.required,declared)
+              if(Object.keys(known).length)state.required=known
+              const proposed=combineConstraints(known,interpreted)
+              return reply('clarify','I may have understood: '+describeProposal(interpreted,proposed)+'. Please restate the dish and all limits or exclusions in simple words before I add anything.',{interpreted_by:'gemini'})
+            }
+            return reply('clarify','I did not understand every word or exclusion. Please say the dish, budget and dietary restrictions in simple Hindi or English. Nothing was added.')
+          }
           if(intent.action==='track'||intent.action==='cancel'){
             if(!state.order){
               const history=await recentOrders(pool,actor.id)
@@ -159,7 +206,6 @@ export function chat(pool:Pool):RequestHandler{
             return reply('info','Order status · '+order.status.replaceAll('_',' '),{order:{order_id:order.order_id,status:order.status}})
           }
           const {quantity,dish_id}=intent
-          const declared:RequestConstraints={diet:intent.diet,allergens:intent.allergens,max_eta:intent.max_eta,under:intent.under,max_total:intent.max_total}
           if(intent.action==='view'||/^(preview|checkout|show cart)\b/i.test(text)){
             const late=combineConstraints(state.required,declared)
             if(Object.keys(late).length)state.required=late
@@ -217,6 +263,35 @@ export function chat(pool:Pool):RequestHandler{
               && words.every(w=>d.name.toLowerCase().includes(w)))
           let options=eligibleMatches.filter(d=>d.price*count<=remaining)
           if(!options.length){
+            // Only attempt semantic recovery for suspiciously unmatched,
+            // low-risk search wording, never for a genuine budget failure or
+            // a known named dish with no qualifying catalogue entry.
+            if(configuredMode()==='gemini'&&intent.action==='search'&&!contextual&&!intent.restaurant&&eligibleMatches.length===0&&count===1){
+              const fragment=semanticFragment(rawText,text,intent)
+              const interpreted=fragment&&!fragment.residualScript?await interpretPreference(fragment):undefined
+              if(interpreted?.status==='suggest'){
+                const combined=combineConstraints(constraints,interpreted)
+                const active=combineConstraints(cart.constraints,combined)
+                const minSpice=Math.max(intent.min_spice??0,interpreted.min_spice??0)
+                const maxSpice=Math.min(intent.max_spice??5,interpreted.max_spice??5)
+                const cuisine=intent.cuisine??interpreted.cuisine
+                if(minSpice>maxSpice||(intent.cuisine&&interpreted.cuisine&&intent.cuisine.toLowerCase()!==interpreted.cuisine.toLowerCase()))
+                  return reply('clarify','I could not reconcile those food preferences. Please specify the dish and spice level.')
+                const candidates=await call('search_restaurants',{diet:active.diet,allergens:active.allergens,max_eta:active.max_eta,cuisine,min_spice:minSpice,max_spice:maxSpice})
+                const limit=Math.min(cart.budget,active.max_total??Infinity,active.under===undefined?Infinity:active.under-0.01)-cart.total
+                const terms=(interpreted.query??'').split(/[ -]+/).filter(Boolean)
+                const matches=candidates.restaurants.filter(r=>!cart.restaurant_id||r.restaurant_id===cart.restaurant_id)
+                  .flatMap(r=>r.dishes).filter(d=>d.eligible&&d.price<=limit&&[...fragment!.anchors,...terms].every(w=>d.name.toLowerCase().includes(w)))
+                if(matches.length){
+                  // A model proposal may tighten requirements, never execute
+                  // a cart mutation. Carry rules into the next explicit edit.
+                  if(Object.keys(combined).length)state.required=combined
+                  return reply('info','I think you mean '+describeProposal(interpreted,combined)+'. Choose an eligible option below. Nothing has been added.',{interpreted_by:'gemini',options:matches.slice(0,3).map(d=>({...d,request_text:selectionRequest(d.dish_id,active,minSpice,maxSpice)}))})
+                }
+                return reply('clarify','I may have misunderstood: '+describeProposal(interpreted,combined)+'. No eligible menu match. Please specify another dish; nothing was added.',{interpreted_by:'gemini'})
+              }
+              if(fragment)return reply('clarify','I could not safely interpret that food preference. Try a dish name, spice level and budget; nothing was added.')
+            }
             if(intent.restaurant)return reply('clarify','I couldn’t find an eligible match at that restaurant in your city. Which other restaurant should I check?')
             if(count>1&&remaining>=0&&eligibleMatches.length&&remaining/count<Math.min(...eligibleMatches.map(d=>d.price))) {
               return reply('refuse',`₹${Math.max(0,remaining).toFixed(2).replace(/\.00$/,'')} remaining for ${count} items is not enough for those options. Would you like fewer items?`)

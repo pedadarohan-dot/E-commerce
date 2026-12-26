@@ -84,3 +84,21 @@ describe('natural constraints under adversarial wording',()=>{
     expect(parseIntent('dosa at most 2 spice').max_spice).toBe(2)
     expect(unknownExclusion(stripBudgetClauses('add D0001 no more than ₹300, without peanuts and sesame'))).toBe(true)
   })
+
+it('normalizes spoken Hindi connectors and bounded number phrases without inventing Tika',()=>{
+  for(const text of [
+    'Mujhe Teekha khana chahiye wo bhi 300 ke andar',
+    'Mujhe teekha khana chahiye woh bhi teen sau ke andar',
+    'Mujhe teekha khana chahiye vo bhi teen sau rupaye se kam',
+    'मुझे तीखा खाना चाहिए वो भी तीन सौ के अंदर',
+    'Something spicy under 300'
+  ]){
+    const result=parseIntent(text)
+    expect(result).toMatchObject({action:'search',min_spice:4,under:300,max_total:300})
+    expect(result.query).toBeUndefined()
+  }
+  expect(parseIntent('Mujhe teekha khana chahiye woh bhi teen sau ke andar aur tees minute mein')).toMatchObject({min_spice:4,under:300,max_eta:30})
+  expect(parseIntent('Mujhe Tika khana chahiye 300 ke andar')).toMatchObject({query:'tika',under:300})
+  expect(parseIntent('Mujhe Tika khana chahiye 300 ke andar').min_spice).toBeUndefined()
+  expect(parseIntent('Mujhe teekha khana chahiye wo bhi 300 ke andar bina peanuts')).toMatchObject({allergens:['peanut'],under:300,min_spice:4})
+})

@@ -1,4 +1,4 @@
-/* global document, innerWidth, innerHeight, console */
+/* global document, innerWidth, innerHeight, console, window, setTimeout */
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import process from 'node:process'
@@ -21,7 +21,16 @@ try{
  const sizes=[[320,700],[390,844],[540,900],[768,1024],[1024,768],[1440,900],[844,390]].filter(([w])=>!process.env.TEST_WIDTH||w===Number(process.env.TEST_WIDTH))
  for(const [width,height] of sizes){
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:width<=670,hasTouch:width<=670,reducedMotion:'reduce'})
+  await context.addInitScript(()=>{
+    class Recognition{
+      start(){window.__voiceLocale=this.lang;setTimeout(()=>{this.onresult?.({resultIndex:0,results:[[{transcript:'Mujhe Teekha khana chahiye wo bhi 300 ke andar'}]]});this.onend?.()},30)}
+      stop(){this.onend?.()}
+      abort(){this.onend?.()}
+    }
+    window.SpeechRecognition=Recognition
+  })
   const page=await context.newPage();page.setDefaultTimeout(45000);const errors=[];page.on('pageerror',e=>errors.push(e.message))
+  let chatCalls=0
   await page.route('**/api/**',async route=>{const req=route.request(),url=new URL(req.url());let json
    if(url.pathname==='/api/profile')json={id:'fixture',city:'Bengaluru',diet:'veg',budget:500,allergens:['peanut']}
    else if(url.pathname==='/api/restaurants')json={restaurants}
@@ -29,7 +38,7 @@ try{
    else if(url.pathname==='/api/orders/'+current.order_id+'/events'){await route.fulfill({status:200,contentType:'text/event-stream',body:'data: '+JSON.stringify({status:'PREPARING'})+'\n\n'});return}
    else if(url.pathname==='/api/orders/'+current.order_id)json=current
    else if(url.pathname==='/api/cart')json=cart
-   else if(url.pathname==='/api/chat'){const body=req.postDataJSON();const preview=body.text==='preview'?{...cart,challenge:false}:null;const chunks=[{type:'tool',name:'view_cart',detail:'2 lines'}, {type:'delta',text:body.text==='no'?'Nothing was ordered. You can keep editing.':'Try Mysore Masala Dosa for ₹272, arriving in 18 minutes. It matches your vegetarian preference and excludes peanuts.'}];if(body.text!=='simulate interrupted reply')chunks.push({type:'done',cart,preview,options:[]});const payload=chunks.map(x=>JSON.stringify(x)).join('\n');await route.fulfill({status:200,contentType:'application/x-ndjson',body:payload});return}
+   else if(url.pathname==='/api/chat'){chatCalls++;const body=req.postDataJSON();const preview=body.text==='preview'?{...cart,challenge:false}:null;const chunks=[{type:'tool',name:'view_cart',detail:'2 lines'}, {type:'delta',text:body.text==='no'?'Nothing was ordered. You can keep editing.':'Try Mysore Masala Dosa for ₹272, arriving in 18 minutes. It matches your vegetarian preference and excludes peanuts.'}];if(body.text!=='simulate interrupted reply')chunks.push({type:'done',cart,preview,options:[]});const payload=chunks.map(x=>JSON.stringify(x)).join('\n');await route.fulfill({status:200,contentType:'application/x-ndjson',body:payload});return}
    else if(url.pathname.startsWith('/api/group'))json={groups:[]}
    else {await route.fulfill({status:404,json:{message:'Fixture only'}});return}
    await route.fulfill({json})
@@ -54,6 +63,12 @@ try{
   }
   // Exercise the actual chat layout, active tracking, checkout review, preferences and group sheet.
   await page.locator('#nav-genie').click()
+  await page.getByLabel('Speech language').selectOption('hi-IN')
+  const beforeVoice=chatCalls
+  await page.locator('#voice-input').click()
+  await page.waitForFunction(()=>document.getElementById('chat-input').value==='Mujhe Teekha khana chahiye wo bhi 300 ke andar')
+  assert.equal(await page.evaluate(()=>window.__voiceLocale),'hi-IN')
+  assert.equal(chatCalls,beforeVoice,'Hindi recognition only populates the editable draft')
   await page.locator('#quick button').first().click()
   assert.ok((await page.locator('#chat-input').inputValue()).includes('spicy'))
   await page.locator('#send').click()
